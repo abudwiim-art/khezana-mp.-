@@ -14,7 +14,7 @@ export default function Home() {
         <Player />
       </Suspense>
       <footer className="mt-auto pt-10 text-center text-xs text-white/35">
-        التلاوات من خوادم MP3Quran
+        تلاوات القرّاء من خوادم MP3Quran
       </footer>
     </main>
   );

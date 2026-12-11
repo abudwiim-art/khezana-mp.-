@@ -281,7 +281,7 @@ export default function Player() {
       <audio ref={audioRef} preload="metadata" />
 
       {/* القنوات */}
-      <nav aria-label="القنوات" className="grid w-full grid-cols-2 gap-2 sm:grid-cols-4">
+      <nav aria-label="القنوات" className="grid w-full grid-cols-2 gap-2 sm:grid-cols-3 [&>*:last-child:nth-child(odd)]:col-span-2 sm:[&>*:last-child:nth-child(odd)]:col-span-1">
         {CHANNELS.map((c) => {
           const active = c.id === channel.id;
           return (
@@ -396,7 +396,11 @@ export default function Player() {
       {/* آية التدبر */}
       <figure key={`ayah-${channel.id}`} className="mt-8 w-full rounded-3xl border border-gold/20 bg-white/[0.03] px-5 py-6 text-center animate-fadeIn">
         <figcaption className="mb-3 text-xs tracking-wide text-gold/80">آية للتدبّر</figcaption>
-        <blockquote className="font-quran text-2xl leading-[2.4] text-white sm:text-[1.7rem]">
+        <blockquote
+          className={`font-quran leading-[2.4] text-white ${
+            channel.ayah.length > 140 ? "text-xl sm:text-2xl" : "text-2xl sm:text-[1.7rem]"
+          }`}
+        >
           ﴿{channel.ayah}﴾
         </blockquote>
         <p className="mt-2 text-xs text-white/50">[{channel.ayahRef}]</p>
