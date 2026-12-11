@@ -1,0 +1,43 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html {
+  background-color: #071426;
+}
+
+html,
+body {
+  min-height: 100%;
+}
+
+body {
+  background: linear-gradient(180deg, #0b1f3a 0%, #071426 100%);
+  background-attachment: fixed;
+  color: #ffffff;
+  -webkit-tap-highlight-color: transparent;
+}
+
+input[type="range"].progress {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  border-radius: 9999px;
+  cursor: pointer;
+  outline: none;
+}
+input[type="range"].progress::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: #c9a24b;
+  box-shadow: 0 0 0 4px rgba(201, 162, 75, 0.2);
+}
+input[type="range"].progress::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: none;
+  border-radius: 9999px;
+  background: #c9a24b;
+}
