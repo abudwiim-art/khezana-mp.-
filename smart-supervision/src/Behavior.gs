@@ -31,7 +31,7 @@ function recordBehavior_(c, a) {
     var date = isDate_(a.date) ? a.date : t;
     if (date > t || date < addDays_(t, -14)) fail_('تاريخ الرصد خارج المدى المسموح (أسبوعان)');
     var period = a.period === '' || a.period === null || a.period === undefined ? (date === t ? periodNow_() : null) : Number(a.period);
-    if (period !== null && !(period >= 1 && period <= 10)) fail_('الحصة غير صالحة');
+    if (period !== null && !validPeriod_(period)) fail_('الحصة غير صالحة');
     var slot = period ? slot_(st.class_id, date, period) : null;
     var subject = str_(a.subject, 80) || (slot ? slot.subject : '');
     var kind = cat.kind;
@@ -48,15 +48,13 @@ function recordBehavior_(c, a) {
     audit_(c, 'record_behavior', st.id, rec.id + ' ' + kind);
     var title = (kind === 'urgent' ? 'حالة عاجلة: ' : kind === 'positive' ? 'سلوك إيجابي: ' : 'رصد سلوك: ') + cat.label;
     var body = className_(st.class_id) + (period ? ' · الحصة ' + period : '') + (subject ? ' · ' + subject : '') + ' · رصدها ' + c.name;
-    notify_('behavior_' + kind, st.class_id, title, body, rec.id);
     var mode = setting_('email_behavior', 'all'); // all | negative | urgent | none
     var send = mode === 'all' || (mode === 'negative' && kind !== 'positive') || (mode === 'urgent' && kind === 'urgent');
-    if (send) {
-      var who = yes_(setting_('email_include_names', 'لا')) ? st.name : 'طالب في ' + className_(st.class_id);
-      mail_(supervisorEmails_(), (kind === 'urgent' ? '[عاجل] ' : '') + title + ' | ' + className_(st.class_id),
-        [title, 'الطالب: ' + who, body, description ? 'الوصف: ' + description : '', rec.action_taken ? 'الإجراء: ' + rec.action_taken : ''].filter(String),
-        '?r=behavior&id=' + rec.id);
-    }
+    // اسم الطالب لا يدخل البريد إلا إن فعّله مدير النظام صراحة؛ داخل المركز يظهر للمشرف وحده
+    var who = yes_(setting_('email_include_names', 'لا')) ? st.name : 'طالب في ' + className_(st.class_id);
+    notify_({ type: 'behavior_' + kind, class_id: st.class_id, title: title, body: body, ref: rec.id, dedupe: 'beh:' + rec.id,
+      mail: send ? { to: supervisorEmails_(), subject: (kind === 'urgent' ? '[عاجل] ' : '') + title + ' | ' + className_(st.class_id),
+        lines: [title, 'الطالب: ' + who, body, description ? 'الوصف: ' + description : '', rec.action_taken ? 'الإجراء: ' + rec.action_taken : ''], link: '?r=behavior&id=' + rec.id } : null });
     return { id: rec.id, duplicate: false };
   });
 }
@@ -70,7 +68,7 @@ function shapeB_(c, r, names) {
     outcome: r.outcome, improvement: r.improvement, clarification_q: r.clarification_q, clarification_a: r.clarification_a, corrected: !!r.corrected,
     created_at: r.created_at, updated_at: r.updated_at,
   };
-  if (isAdmin_(c)) o.supervisor_notes = r.supervisor_notes; // ملاحظات المشرف لا تظهر للمعلم
+  if (isSup_(c)) o.supervisor_notes = r.supervisor_notes; // ملاحظات المشرف لا تظهر للمعلم
   return o;
 }
 
@@ -101,25 +99,25 @@ function getBehavior_(c, a) {
     var r = find_('behavior', 'id', str_(a.id, 40));
     if (!r || !canClass_(c, r.class_id)) deny_();
     if (c.role === 'teacher' && r.recorded_by !== c.email) deny_();
-    if (isAdmin_(c) && r.status === 'new') {
+    if (isSup_(c) && r.status === 'new') {
       update_('behavior', r, { status: 'seen', updated_at: nowIso_() });
       logB_(c, r, 'status', 'new', 'seen', 'اطلاع تلقائي');
     }
-    var hist = rows_('behavior_log').filter(function (l) { return l.record_id === r.id && (isAdmin_(c) || l.type !== 'supervisor_note'); })
+    var hist = rows_('behavior_log').filter(function (l) { return l.record_id === r.id && (isSup_(c) || l.type !== 'supervisor_note'); })
       .map(function (l) { return { at: l.at, by_name: l.by_name, type: l.type, from: STATUS_AR[l.from] || l.from, to: STATUS_AR[l.to] || l.to, note: l.note }; });
     audit_(c, 'view_behavior_record', r.student_id, r.id);
     var st = find_('students', 'id', r.student_id) || {};
     var prior = rows_('behavior').filter(function (x) { return x.student_id === r.student_id && x.id !== r.id; });
     return {
       record: shapeB_(c, r, studentMap_()), history: hist,
-      student_stats: isAdmin_(c) ? { positive: prior.filter(function (x) { return x.kind === 'positive'; }).length, negative: prior.filter(function (x) { return x.kind !== 'positive'; }).length, roll: st.roll } : null,
+      student_stats: isSup_(c) ? { positive: prior.filter(function (x) { return x.kind === 'positive'; }).length, negative: prior.filter(function (x) { return x.kind !== 'positive'; }).length, roll: st.roll } : null,
     };
   });
 }
 
 /** تحديث المسار (المشرف): الحالة، الأولوية، ملاحظاته، مسؤول المتابعة وموعد المراجعة، النتيجة ومؤشر التحسن */
 function updateBehavior_(c, a) {
-  if (!isAdmin_(c)) deny_();
+  if (!isSup_(c)) deny_();
   return withLock_(function () {
     var r = find_('behavior', 'id', str_(a.id, 40));
     if (!r) fail_('السجل غير موجود');
@@ -146,22 +144,29 @@ function updateBehavior_(c, a) {
     }
     if ((a.owner_email && a.owner_email !== r.owner_email) || (a.review_date !== undefined && a.review_date !== r.review_date)) {
       var ownerEmail = a.owner_email || r.owner_email;
-      var owner = rows_('users').filter(function (u) { return u.email.toLowerCase() === String(ownerEmail).toLowerCase(); })[0];
+      var owner = rows_('users').filter(function (u) { return u.email.toLowerCase() === String(ownerEmail).toLowerCase() && !inactive_(u.active); })[0];
       if (!owner || !isDate_(a.review_date)) fail_('حدد مسؤول المتابعة وموعد المراجعة معًا');
       up.owner_email = owner.email; up.owner_name = owner.name; up.review_date = a.review_date;
       if (!up.status && ['new', 'seen'].indexOf(r.status) > -1) { up.status = 'following'; logB_(c, r, 'status', r.status, 'following', 'تلقائي عند إسناد المتابعة'); }
       logB_(c, r, 'followup_assigned', '', '', owner.name + ' · ' + a.review_date + (note ? ' · ' + note : ''));
       if (owner.email.toLowerCase() !== c.email) {
-        mail_(owner.email, 'أُسندت إليك متابعة سلوكية | ' + className_(r.class_id), ['أُسندت إليك متابعة: ' + r.category, className_(r.class_id), 'موعد المراجعة: ' + a.review_date, note ? 'ملاحظة: ' + note : ''].filter(String), '?r=behavior&id=' + r.id);
+        notify_({ audience: owner.role === 'teacher' ? owner.email.toLowerCase() : 'sup', type: 'followup_assigned', class_id: r.class_id, title: 'أُسندت إليك متابعة: ' + r.category,
+          body: className_(r.class_id) + ' · موعد المراجعة ' + a.review_date, ref: r.id, dedupe: 'own:' + r.id + ':' + owner.email + ':' + a.review_date,
+          mail: { to: owner.email, subject: 'أُسندت إليك متابعة سلوكية | ' + className_(r.class_id), lines: ['أُسندت إليك متابعة: ' + r.category, className_(r.class_id), 'موعد المراجعة: ' + a.review_date, note ? 'ملاحظة: ' + note : ''], link: '?r=' + (owner.role === 'teacher' ? 'mine' : 'behavior') + '&id=' + r.id } });
       }
     }
     if (note && !up.status && !a.status) logB_(c, r, 'note', '', '', note);
     if (!Object.keys(up).length && !note) return { changed: false };
-    up.updated_at = nowIso_();
+    up.updated_at = nowIso_(); up.updated_by = c.email;
     update_('behavior', r, up);
     audit_(c, 'update_behavior', r.student_id, r.id + ' ' + Object.keys(up).join(','));
     if (up.status === 'needs_clarification') {
-      mail_(r.recorded_by, 'طلب استيضاح على رصد سلوك | ' + className_(r.class_id), ['يطلب المشرف استيضاحًا بخصوص: ' + r.category + ' (' + r.date + ')', 'السؤال: ' + note], '?r=mine&id=' + r.id);
+      var writer = rows_('users').filter(function (u) { return String(u.email).toLowerCase() === r.recorded_by; })[0];
+      var toTeacher = !writer || writer.role === 'teacher';
+      notify_({ audience: toTeacher ? r.recorded_by : 'sup', type: 'clarification_request', class_id: r.class_id, title: 'طلب استيضاح: ' + r.category,
+        body: r.date + ' · ' + note, ref: r.id, dedupe: 'clar:' + r.id + ':' + up.updated_at,
+        mail: yes_(setting_('email_teacher_clarification', 'نعم')) ? { to: r.recorded_by, subject: 'طلب استيضاح على رصد سلوك | ' + className_(r.class_id),
+          lines: ['يطلب المشرف استيضاحًا بخصوص: ' + r.category + ' (' + r.date + ')', 'السؤال: ' + note], link: '?r=mine&id=' + r.id } : null });
     }
     return { changed: true };
   });
@@ -173,7 +178,7 @@ function correctBehavior_(c, a) {
     var r = find_('behavior', 'id', str_(a.id, 40));
     if (!r) fail_('السجل غير موجود');
     var own = r.recorded_by === c.email && ['new', 'seen', 'needs_clarification'].indexOf(r.status) > -1;
-    if (!(isAdmin_(c) || own)) deny_('لا يمكن التصحيح بعد بدء المعالجة؛ راجع المشرف');
+    if (!(isSup_(c) || own)) deny_('لا يمكن التصحيح بعد بدء المعالجة؛ راجع المشرف');
     var reason = text_(a.reason, 500); if (reason.length < 3) fail_('اكتب سبب التصحيح');
     var ch = a.changes || {}; var up = {}; var before = [];
     if (ch.category_id && ch.category_id !== r.category_id) {
@@ -184,11 +189,11 @@ function correctBehavior_(c, a) {
     if (ch.description !== undefined && text_(ch.description, 1000) !== r.description) { before.push('الوصف السابق: ' + r.description); up.description = text_(ch.description, 1000); }
     if (ch.action_taken !== undefined && text_(ch.action_taken, 500) !== r.action_taken) { before.push('الإجراء السابق: ' + r.action_taken); up.action_taken = text_(ch.action_taken, 500); }
     if (!Object.keys(up).length) return { changed: false };
-    up.corrected = 'نعم'; up.updated_at = nowIso_();
+    up.corrected = 'نعم'; up.updated_at = nowIso_(); up.updated_by = c.email;
     update_('behavior', r, up);
     logB_(c, r, 'correction', '', '', reason + ' | ' + before.join(' | '));
     audit_(c, 'correct_behavior', r.student_id, r.id);
-    if (!isAdmin_(c)) notify_('behavior_corrected', r.class_id, 'تصحيح رصد: ' + r.category, c.name + ' · ' + reason, r.id);
+    if (!isSup_(c)) notify_({ type: 'behavior_corrected', class_id: r.class_id, title: 'تصحيح رصد: ' + (up.category || r.category), body: c.name + ' · ' + reason, ref: r.id, dedupe: 'corr:' + r.id + ':' + up.updated_at });
     return { changed: true };
   });
 }
@@ -200,9 +205,9 @@ function answerClarification_(c, a) {
     if (!r || !canClass_(c, r.class_id) || (c.role === 'teacher' && r.recorded_by !== c.email)) deny_();
     if (r.status !== 'needs_clarification') fail_('السجل لا ينتظر استيضاحًا');
     var ans = text_(a.answer, 1000); if (ans.length < 2) fail_('اكتب الإيضاح');
-    update_('behavior', r, { status: 'in_progress', clarification_a: ans, updated_at: nowIso_() });
+    update_('behavior', r, { status: 'in_progress', clarification_a: ans, updated_at: nowIso_(), updated_by: c.email });
     logB_(c, r, 'clarification', 'needs_clarification', 'in_progress', ans);
-    notify_('behavior_clarified', r.class_id, 'وصل الإيضاح المطلوب: ' + r.category, c.name, r.id);
+    notify_({ type: 'behavior_clarified', class_id: r.class_id, title: 'وصل الإيضاح المطلوب: ' + r.category, body: c.name + ' · ' + ans.slice(0, 120), ref: r.id, dedupe: 'ans:' + r.id + ':' + r.updated_at });
     return { ok: true };
   });
 }
@@ -210,7 +215,7 @@ function answerClarification_(c, a) {
 
 /** ملخص المشرف: مؤشرات، توزيع الفصول، أكثر الفئات، قائمة المتابعة، العاجل، المتابعات المستحقة */
 function behaviorSummary_(c, a) {
-  if (!isAdmin_(c)) deny_();
+  if (!isSup_(c)) deny_();
   var t = today_();
   var to = isDate_(a.to) ? a.to : t; var from = isDate_(a.from) ? a.from : addDays_(to, -30);
   var all = rows_('behavior'); var names = studentMap_();

@@ -1,28 +1,34 @@
 /**
- * طبقة البيانات: كل ورقة في جدول Google هي جدول، والصف الأول مفاتيح الأعمدة.
+ * طبقة البيانات: كل ورقة في جدول Google هي جدول (مجموعة)، والصف الأول مفاتيح الأعمدة.
  * كل القيم تُخزَّن نصًا (تنسيق @) حتى لا يحوّل Sheets التواريخ والأوقات تلقائيًا.
+ *
+ * بقية الملفات لا تلمس SpreadsheetApp مباشرة، بل تستعمل الواجهة الصغيرة:
+ *   rows_(name) · find_(name, key, val) · append_(name, objs) · update_(name, row, patch) · withLock_(fn)
+ * فالانتقال إلى Firebase/Firestore لاحقًا يعني إعادة كتابة هذا الملف وحده:
+ * كل ورقة ← مجموعة بالاسم نفسه، والمعرّف id ← معرّف المستند، و withLock_ ← معاملة (transaction).
+ * التفاصيل في DATA_SCHEMA.md.
  */
 var TZ = 'Asia/Bahrain';
 
 var SCHEMA = {
   settings: ['key', 'value', 'note'],
-  users: ['email', 'name', 'role', 'classes', 'active', 'login_key'],
-  classrooms: ['id', 'name', 'sort', 'display_key', 'active'],
-  students: ['id', 'class_id', 'roll', 'name', 'active', 'batch'],
-  periods: ['period', 'start', 'end'],
-  timetable: ['class_id', 'day', 'period', 'subject', 'teacher'],
-  categories: ['id', 'label', 'kind', 'active', 'sort'],
+  users: ['email', 'name', 'role', 'classes', 'active', 'created_at', 'updated_at'],
+  classrooms: ['id', 'name', 'sort', 'active', 'key_hint', 'key_rotated_at'],
+  students: ['id', 'class_id', 'roll', 'name', 'active', 'batch', 'created_at', 'updated_at'],
+  periods: ['period', 'start', 'end', 'source'],
+  timetable: ['class_id', 'day', 'period', 'subject', 'teacher', 'code', 'source'],
+  categories: ['id', 'label', 'kind', 'active', 'sort', 'status'],
   behavior: ['id', 'client_id', 'created_at', 'updated_at', 'date', 'period', 'class_id', 'subject', 'student_id', 'category_id', 'category', 'kind', 'priority', 'status',
     'description', 'action_taken', 'recorded_by', 'recorded_by_name', 'supervisor_notes', 'owner_email', 'owner_name', 'review_date', 'outcome', 'improvement',
-    'clarification_q', 'clarification_a', 'corrected'],
+    'clarification_q', 'clarification_a', 'corrected', 'updated_by'],
   behavior_log: ['id', 'record_id', 'at', 'by_email', 'by_name', 'type', 'from', 'to', 'note'],
-  attendance: ['key', 'date', 'period', 'class_id', 'student_id', 'status', 'by_email', 'at'],
+  attendance: ['key', 'date', 'period', 'class_id', 'student_id', 'status', 'by_email', 'at', 'created_at', 'created_by', 'edits', 'prev_status'],
   plans: ['id', 'client_id', 'created_at', 'updated_at', 'teacher_email', 'teacher_name', 'class_id', 'subject', 'date', 'period', 'objective', 'opening', 'assessment',
-    'attachment', 'status', 'review_note', 'reviewed_by', 'reviewed_at'],
+    'attachment', 'status', 'review_note', 'reviewed_by', 'reviewed_at', 'seen_at'],
   activities: ['id', 'created_at', 'by_email', 'by_name', 'type', 'title', 'body', 'options', 'correct', 'answer', 'duration', 'show_results'],
-  sessions: ['id', 'activity_id', 'class_id', 'status', 'sent_at', 'received_at', 'started_at', 'ends_at', 'completed_at', 'result', 'show_results', 'by_name'],
-  announcements: ['id', 'created_at', 'by_name', 'text', 'targets', 'expires_at'],
-  notifications: ['id', 'at', 'type', 'class_id', 'title', 'body', 'ref', 'read'],
+  sessions: ['id', 'activity_id', 'class_id', 'status', 'sent_at', 'received_at', 'started_at', 'ends_at', 'completed_at', 'result', 'show_results', 'by_name', 'updated_at'],
+  announcements: ['id', 'created_at', 'by_name', 'text', 'targets', 'expires_at', 'kind'],
+  notifications: ['id', 'at', 'audience', 'type', 'class_id', 'title', 'body', 'ref', 'dedupe', 'read', 'email_to', 'email_status', 'email_error'],
   audit: ['at', 'email', 'action', 'target', 'detail'],
 };
 
@@ -77,12 +83,17 @@ function rows_(name) {
   return out;
 }
 
+/** يمنع حقن الصيغ: نص يبدأ بـ = + - @ يُخزَّن بفاصلة عليا فلا يُنفَّذ صيغةً عند فتح الجدول أو تصديره */
+function safeCell_(v) {
+  var s = String(v);
+  return /^[=+\-@]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s) ? "'" + s : s;
+}
 function toRow_(name, obj) {
   return SCHEMA[name].map(function (k) {
     var v = obj[k];
     if (v === null || v === undefined) return '';
-    if (typeof v === 'object') return JSON.stringify(v);
-    return String(v);
+    if (typeof v === 'object') return safeCell_(JSON.stringify(v));
+    return safeCell_(String(v));
   });
 }
 
@@ -128,8 +139,10 @@ function deny_(msg) { throw new Error(msg || 'غير مصرح لك بهذا ال
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(15000)) fail_('النظام مشغول، أعد المحاولة بعد لحظات');
-  try { DB_ = {}; return fn(); } finally { lock.releaseLock(); }
+  try { DB_ = {}; return fn(); } finally { SpreadsheetApp.flush(); lock.releaseLock(); }
 }
+/** تفريغ ذاكرة الطلب: كل طلب يبدأ بقراءة حديثة */
+function resetCache_() { DB_ = {}; SETTINGS_ = null; }
 
 /* ===== الإعدادات ===== */
 var SETTINGS_ = null;
@@ -143,6 +156,7 @@ function settings_() {
 function setting_(key, dflt) { var v = settings_()[key]; return v === undefined || v === '' ? dflt : v; }
 function settingList_(key) { return String(setting_(key, '')).split(/[,،\n]/).map(function (x) { return x.trim(); }).filter(String); }
 function yes_(v) { return ['نعم', 'yes', 'true', '1', 'TRUE'].indexOf(String(v).trim()) > -1; }
+function settingRow_(key) { return find_('settings', 'key', key); }
 
 /* ===== الحصص والجدول ===== */
 function periodsCfg_() {
@@ -162,17 +176,24 @@ function periodNow_() {
 function slot_(classId, dateStr, period) {
   var d = String(dow_(dateStr));
   var r = rows_('timetable').filter(function (x) { return x.class_id === classId && x.day === d && Number(x.period) === Number(period); });
-  return r[0] || null;
+  // الخانة العادية للشعبة تُقدَّم على الخانات المرافقة (11/X، _L، الدمج)
+  return r.filter(function (x) { return !x.code || x.code === 'عادي'; })[0] || r[0] || null;
 }
 function daySchedule_(classId, dateStr) {
-  var d = String(dow_(dateStr));
-  return rows_('timetable').filter(function (x) { return x.class_id === classId && x.day === d; })
-    .map(function (x) { return { period: Number(x.period), subject: x.subject }; })
-    .sort(function (a, b) { return a.period - b.period; });
+  var out = [];
+  periodsCfg_().forEach(function (p) { var x = slot_(classId, dateStr, p.period); if (x) out.push({ period: p.period, subject: x.subject }); });
+  return out;
 }
 
 function classes_() {
-  return rows_('classrooms').filter(function (c) { return !/^(لا|no|false|0)$/i.test(c.active); })
+  return rows_('classrooms').filter(function (c) { return c.id && !inactive_(c.active); })
     .sort(function (a, b) { return Number(a.sort) - Number(b.sort); });
 }
 function className_(id) { var c = find_('classrooms', 'id', id); return c ? c.name : id; }
+
+/** الحصة صالحة إن كانت في «أوقات الحصص» المعتمدة */
+function validPeriod_(p) {
+  p = Number(p);
+  var ps = periodsCfg_();
+  return ps.length ? ps.some(function (x) { return x.period === p; }) : p >= 1 && p <= 10;
+}

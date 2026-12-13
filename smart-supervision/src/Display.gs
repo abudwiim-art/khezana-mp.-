@@ -126,14 +126,38 @@ function sendAnnouncement_(c, a) {
 
 /* ===== واجهة الشاشة (بلا حساب مستخدم، بمفتاح الاقتران) ===== */
 
-function checkDisplay_(classId, key) {
+/**
+ * مفاتيح الشاشات محفوظة في خصائص السكربت (ScriptProperties) لا في جدول البيانات، فلا تظهر في أي ورقة أو سجل.
+ * ورقة «الفصول» تحفظ أول أربعة أحرف من المفتاح (key_hint) وتاريخ آخر تجديد فقط، للتعرف دون كشف.
+ */
+function displayKey_(classId) { return PropertiesService.getScriptProperties().getProperty('dkey_' + classId) || ''; }
+function displayKeys_() {
   var cache = CacheService.getScriptCache();
   var keys = parse_(cache.get('display_keys'), null);
   if (!keys) {
-    keys = {}; rows_('classrooms').forEach(function (r) { if (r.display_key) keys[r.id] = r.display_key; });
+    keys = {}; classes_().forEach(function (r) { var k = displayKey_(r.id); if (k) keys[r.id] = k; });
     cache.put('display_keys', JSON.stringify(keys), 600);
   }
-  if (!classId || !key || keys[classId] !== key) throw new Error('رابط الشاشة غير صالح. اطلب رابطًا جديدًا من المشرف.');
+  return keys;
+}
+function checkDisplay_(classId, key) {
+  var cache = CacheService.getScriptCache();
+  var bad = Number(cache.get('dbad_' + classId) || 0);
+  if (bad >= 30) throw new Error('محاولات كثيرة برابط غير صالح. انتظر عشر دقائق أو اطلب رابطًا جديدًا.');
+  var keys = displayKeys_();
+  if (!classId || !key || key.length < 32 || keys[classId] !== key) {
+    cache.put('dbad_' + classId, String(bad + 1), 600);
+    throw new Error('رابط الشاشة غير صالح أو أُبطل. اطلب رابطًا جديدًا من مدير النظام.');
+  }
+}
+function rotateDisplayKey_(classId) {
+  var k = key_() + key_();
+  PropertiesService.getScriptProperties().setProperty('dkey_' + classId, k);
+  var cl = find_('classrooms', 'id', classId);
+  if (cl) update_('classrooms', cl, { key_hint: k.slice(0, 4) + '…', key_rotated_at: nowIso_() });
+  CacheService.getScriptCache().remove('display_keys');
+  bump_(classId); // الشاشة القديمة تُرفض في استطلاعها التالي
+  return k;
 }
 
 /** google.script.run.displayApi(op, classId, key, args) */
@@ -211,7 +235,7 @@ function displayAction_(op, classId, a) {
       var res = { choice: choice, label: opts[choice], correct: act.correct === '' ? null : choice === Number(act.correct), at: now.toISOString() };
       update_('sessions', s, { result: res, status: 'completed', completed_at: now.toISOString(), started_at: s.started_at || now.toISOString() });
       bump_(classId);
-      notify_('activity_result', classId, 'نتيجة نشاط: ' + (act.title || TYPES[act.type]), className_(classId) + ' · ' + (res.correct === null ? 'اختار: ' + res.label : res.correct ? 'إجابة صحيحة' : 'إجابة غير صحيحة'), s.id);
+      notify_({ type: 'activity_result', class_id: classId, title: 'نتيجة نشاط: ' + (act.title || TYPES[act.type]), body: className_(classId) + ' · ' + (res.correct === null ? 'اختار: ' + res.label : res.correct ? 'إجابة صحيحة' : 'إجابة غير صحيحة'), ref: s.id, dedupe: 'res:' + s.id });
       return res;
     }
     if (op === 'tap') {
@@ -231,7 +255,7 @@ function displayAction_(op, classId, a) {
         update_('sessions', s, { status: 'completed', completed_at: now.toISOString() });
         bump_(classId);
         var r2 = parse_(s.result, null);
-        if (act.type === 'exit_ticket' && r2) notify_('activity_result', classId, 'تذكرة الخروج: ' + (act.title || ''), className_(classId) + ' · فهمت ' + (r2.high || 0) + ' · بحاجة توضيح ' + (r2.mid || 0) + ' · لم أفهم ' + (r2.low || 0), s.id);
+        if (act.type === 'exit_ticket' && r2) notify_({ type: 'activity_result', class_id: classId, title: 'تذكرة الخروج: ' + (act.title || ''), body: className_(classId) + ' · فهمت ' + (r2.high || 0) + ' · بحاجة توضيح ' + (r2.mid || 0) + ' · لم أفهم ' + (r2.low || 0), ref: s.id, dedupe: 'res:' + s.id });
       }
       return { status: s.status };
     }
@@ -261,27 +285,70 @@ function overview_(c) {
       behavior_today: { positive: beh.filter(function (r) { return r.class_id === cl.id && r.kind === 'positive'; }).length, negative: beh.filter(function (r) { return r.class_id === cl.id && r.kind !== 'positive'; }).length,
         urgent: beh.filter(function (r) { return r.class_id === cl.id && r.kind === 'urgent'; }).length },
       attendance_now: attTaken,
-      absent_today: isAdmin_(c) ? att.filter(function (r) { return r.class_id === cl.id && r.status === 'absent'; }).length : null,
+      absent_today: isSup_(c) ? att.filter(function (r) { return r.class_id === cl.id && r.status === 'absent'; }).length : null,
       plans_today: plans.filter(function (p) { return p.class_id === cl.id; }).length,
     };
   });
-  return { now: Date.now(), today: t, period: per, classes: classes, unread: isAdmin_(c) ? unreadCount_() : 0,
-    plans_pending: isAdmin_(c) ? rows_('plans').filter(function (p) { return p.status === 'sent'; }).length : 0 };
+  return { now: Date.now(), today: t, period: per, classes: classes, unread: unreadCount_(c),
+    plans_pending: isSup_(c) ? rows_('plans').filter(function (p) { return p.status === 'sent'; }).length : 0 };
 }
 
-/** روابط الشاشات للمشرف (تحتوي مفتاح الاقتران: لا تُنشر خارج أجهزة الفصول) */
+/** روابط الشاشات (مدير النظام فقط). الرابط يحمل مفتاح الشاشة: لا يُنشر خارج جهاز الفصل. */
 function displayLinks_(c) {
   if (!isAdmin_(c)) deny_();
-  var url = setting_('display_url', '') || appUrl_();
-  return classes_().map(function (cl) { return { id: cl.id, name: cl.name, url: url + '?page=display&c=' + encodeURIComponent(cl.id) + '&k=' + encodeURIComponent(cl.display_key) }; });
+  var url = (yes_(setting_('public_display', 'لا')) && setting_('display_url', '')) || appUrl_();
+  audit_(c, 'view_display_links', 'all', '');
+  return classes_().map(function (cl) {
+    var k = displayKey_(cl.id);
+    return { id: cl.id, name: cl.name, rotated_at: cl.key_rotated_at, url: k ? url + '?page=display&c=' + encodeURIComponent(cl.id) + '&k=' + encodeURIComponent(k) : '' };
+  });
 }
+/** رابط جديد لشاشة فصل: يبطل الرابط القديم فورًا */
 function newDisplayKey_(c, a) {
   if (!isAdmin_(c)) deny_();
   return withLock_(function () {
     var cl = find_('classrooms', 'id', str_(a.class_id, 20)); if (!cl) fail_('فصل غير موجود');
-    update_('classrooms', cl, { display_key: uid_('') + uid_('') });
-    CacheService.getScriptCache().remove('display_keys');
-    audit_(c, 'new_display_key', cl.id, '');
+    rotateDisplayKey_(cl.id);
+    audit_(c, 'rotate_display_key', cl.id, ''); // المفتاح نفسه لا يُكتب في السجل
     return displayLinks_(c);
   });
+}
+
+/**
+ * لوحة القيادة (المشرف ومدير النظام): أرقام فعلية من الأوراق ليوم أو مدة، ولفصل أو للكل. لا أرقام تقديرية.
+ * كل رقم يحمل وجهته (view + filter) لتنتقل البطاقة إلى التفاصيل.
+ */
+function dashboard_(c, a) {
+  if (!isSup_(c)) deny_();
+  var t = today_();
+  var to = isDate_(a.to) ? a.to : (isDate_(a.date) ? a.date : t);
+  var from = isDate_(a.from) ? a.from : to;
+  if (from > to) { var x = from; from = to; to = x; }
+  var cid = a.class_id ? str_(a.class_id, 20) : '';
+  if (cid && !canClass_(c, cid)) deny_();
+  var inRange = function (d) { return d >= from && d <= to; };
+  var inClass = function (r) { return !cid || r.class_id === cid; };
+  var beh = rows_('behavior').filter(function (r) { return inClass(r) && inRange(r.date); });
+  var open = rows_('behavior').filter(function (r) { return inClass(r) && r.kind !== 'positive' && OPEN_STATUSES.indexOf(r.status) > -1; });
+  var plans = rows_('plans').filter(function (p) { return inClass(p) && inRange(p.date); });
+  var att = rows_('attendance').filter(function (r) { return inClass(r) && inRange(r.date); });
+  var count = function (list, f) { return list.filter(f).length; };
+  var live = rows_('sessions').filter(function (s) { return inClass(s) && LIVE.indexOf(s.status) > -1; });
+  var acts = {}; rows_('activities').forEach(function (x) { acts[x.id] = x; });
+  audit_(c, 'view_dashboard', cid || 'all', from + '..' + to);
+  return {
+    now: Date.now(), today: t, from: from, to: to, class_id: cid, period: periodNow_(),
+    plans: { total: plans.length, sent: count(plans, function (p) { return p.status === 'sent'; }), seen: count(plans, function (p) { return p.status === 'seen'; }),
+      approved: count(plans, function (p) { return p.status === 'approved'; }), needs_revision: count(plans, function (p) { return p.status === 'needs_revision'; }),
+      pending_all: count(rows_('plans'), function (p) { return inClass(p) && p.status === 'sent'; }) },
+    attendance: { marks: att.length, present: count(att, function (r) { return r.status === 'present'; }), absent: count(att, function (r) { return r.status === 'absent'; }),
+      late: count(att, function (r) { return r.status === 'late'; }), excused: count(att, function (r) { return r.status === 'excused'; }),
+      periods_taken: Object.keys(att.reduce(function (m, r) { m[r.date + '|' + r.class_id + '|' + r.period] = 1; return m; }, {})).length },
+    behavior: { total: beh.length, positive: count(beh, function (r) { return r.kind === 'positive'; }), followup: count(beh, function (r) { return r.kind === 'followup'; }),
+      urgent: count(beh, function (r) { return r.kind === 'urgent'; }), open: open.length, new_: count(open, function (r) { return r.status === 'new'; }),
+      urgent_open: count(open, function (r) { return r.priority === 'urgent'; }), clarification: count(open, function (r) { return r.status === 'needs_clarification'; }),
+      due: count(open, function (r) { return r.review_date && r.review_date <= t; }) },
+    screens: live.map(function (s) { var ac = acts[s.activity_id] || {}; return { class_id: s.class_id, class_name: className_(s.class_id), status: s.status, status_ar: SESSION_AR[s.status], title: ac.title || TYPES[ac.type] || '', type_ar: TYPES[ac.type] || '' }; }),
+    unread: unreadCount_(c),
+  };
 }
