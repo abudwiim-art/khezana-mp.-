@@ -111,7 +111,7 @@ body.screen{background:var(--navy);overflow:hidden}
 <script>
 {
 const LOGO = "%%LOGO%%";
-const VERSION = "1.0.1";
+const VERSION = "1.1.0";
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -149,7 +149,7 @@ function nextPeriod(hm) { return periods().find(p => p.start > hm) || null; }
 function slot(cls, dow, p) { const d = (S.tt[cls] || {}).days || {}; return ((d[dow] || {})[p] || []); }
 const slotText = a => a.map(x => x.s).join(' / ');
 const slotTeach = a => a.map(x => x.t).join('، ');
-function myClasses() { if (S.level === 'admin') return classes().map(c => c.id); return (S.staffMine && S.staffMine.active !== false) ? (S.staffMine.classes || []) : []; }
+function myClasses() { if (S.role === 'admin') return classes().map(c => c.id); return (S.staffMine && S.staffMine.active !== false) ? (S.staffMine.classes || []) : []; }
 
 /* ===== سجل التدقيق: كل مستخدم يكتب في مساره الخاص، والمشرف وحده يقرأ ===== */
 let auditQ = Promise.resolve();
@@ -185,7 +185,9 @@ async function boot() {
   try { canWrite = user ? await user.can('data.write') : null; } catch (e) {}
   try { S.me = user ? await user.id() : null; } catch (e) {}
   S.level = canEdit ? 'admin' : (canWrite === false ? 'view' : 'interact');
-  claude.use('room').then(r => { S.room = r; if (r) { r.onPeers(p => { S.peers = p || []; if (S.level === 'admin' && S.tab === 'dash') renderAdmin(); if (S.level === 'admin' && S.tab === 'acts') renderAdmin(); }); presence(); } });
+  try { S.owner = !!(user && await user.isOwner()); } catch (e) { S.owner = false; }
+  S.role = S.owner ? 'admin' : S.level === 'view' ? 'view' : null; // يُحسم دور المحرر بعد قراءة سجل المعلمين
+  claude.use('room').then(r => { S.room = r; if (r) { r.onPeers(p => { S.peers = p || []; if (S.role === 'admin' && S.tab === 'dash') renderAdmin(); if (S.role === 'admin' && S.tab === 'acts') renderAdmin(); }); presence(); } });
   // البيانات العامة غير الشخصية
   db.doc('config/main').onSnapshot(s => { S.cfg = s.exists ? s.data() : null; boot2(); }, e => gate('تعذر قراءة الإعدادات.'));
   boot2();
@@ -198,10 +200,16 @@ function boot2() {
   const r = route();
   const m = r.match(/^class-(.+)$/);
   if (m) return startScreen(m[1]);
+  if (S.level !== 'view' && !S.owner) {
+    sub('staff', S.db.collection('staff'), s => { S.staff = {}; s.docs.forEach(d => S.staff[d.id] = d.data()); S.staffMine = S.staff[S.me] || null; S.staffLoaded = true; names(Object.keys(S.staff)); boot2(); });
+    if (!S.staffLoaded) return gate('جارٍ التحقق من صلاحيتك…');
+    const sm = S.staffMine;
+    S.role = sm && sm.active !== false && sm.role === 'supervisor' ? 'admin' : 'teacher';
+  }
   if (S.level === 'view') {
     return gate('صلاحيتك عرض فقط. هذا الحساب مخصص لشاشات الفصول: اختر شاشة الفصل.', `<div class="links">${classes().map(c => `<a href="#class-${esc(c.id)}">شاشة ${esc(c.name)}</a>`).join('') || '<p class="muted">لم تُضبط الفصول بعد.</p>'}</div>`);
   }
-  if (S.level === 'admin' && r !== 'teacher') return startAdmin();
+  if (S.role === 'admin' && r !== 'teacher') return startAdmin();
   return startTeacher();
 }
 
@@ -215,7 +223,7 @@ function subCommon() {
   });
 }
 function subStaffData() {
-  sub('staff', S.db.collection('staff'), s => { S.staff = {}; s.docs.forEach(d => S.staff[d.id] = d.data()); S.staffMine = S.staff[S.me] || null; names(Object.keys(S.staff)); rerender(); });
+  sub('staff', S.db.collection('staff'), s => { S.staff = {}; s.docs.forEach(d => S.staff[d.id] = d.data()); S.staffMine = S.staff[S.me] || null; S.staffLoaded = true; names(Object.keys(S.staff)); if (!S.owner && S.level !== 'view') boot2(); else rerender(); });
   sub('students', S.db.collection('students'), s => { S.students = {}; s.docs.forEach(d => S.students[d.id] = d.data()); rerender(); });
   const since = Date.now() - 45 * 864e5;
   sub('beh', S.db.collection('beh').where('at', '>=', since).orderBy('at', 'desc').limit(800), s => { S.beh = {}; s.docs.forEach(d => S.beh[d.id] = d.data()); names(Object.values(S.beh).map(b => b.by)); rerender(); });
@@ -399,7 +407,7 @@ async function control(cls, op) {
   if (op === 'extend') { a.endsAt = Math.max(a.endsAt || now, now) + 60000; }
   if (op === 'end') { a.status = 'completed'; delete a.endsAt; a.remaining = 0; }
   if (op === 'restart') { a.status = 'sent'; a.remaining = a.duration; delete a.endsAt; a.revealed = false; a.correct = null; a.answer = null; }
-  if (op === 'reveal') { if (S.level !== 'admin') return; const k = await S.db.doc('keys/' + a.id).get(); if (!k.exists) return toast('لا توجد إجابة محفوظة.', true); a.correct = k.data().correct ?? null; a.answer = k.data().answer || null; a.revealed = true; }
+  if (op === 'reveal') { if (S.role !== 'admin') return; const k = await S.db.doc('keys/' + a.id).get(); if (!k.exists) return toast('لا توجد إجابة محفوظة.', true); a.correct = k.data().correct ?? null; a.answer = k.data().answer || null; a.revealed = true; }
   await screenMerge(cls, {act:a});
   try { const l = await logRef.get(); if (l.exists) { const d = {...l.data()}; if (op === 'start' && !d.started) d.started = now; if (op === 'end') d.done = now; await logRef.set(d); } } catch (x) {}
   audit('تحكم بالشاشة: ' + op, cls, a.title);
@@ -451,7 +459,7 @@ async function saveAttendance() {
     const body = `حاضر ${cnt('present')} · غائب ${cnt('absent')} · متأخر ${cnt('late')} · مستأذن ${cnt('excused')}`;
     const title = `${prev.exists ? 'تحديث' : 'رصد'} الحضور: ${className(cls)}، الحصة ${S.selP} (${S.selDate})`;
     if (changed.length) {
-      if (S.level === 'admin') for (const t of teachersOf(cls)) await notify(t, 'attendance', cls, title, body, key);
+      if (S.role === 'admin') for (const t of teachersOf(cls)) await notify(t, 'attendance', cls, title, body, key);
       else await notify('admin', 'attendance', cls, title, body + ' · بواسطة ' + who(S.me), key);
     }
     audit('حفظ الحضور', key, body); toast('حُفظ الحضور' + (changed.length ? ' وأُبلغ المعني.' : '.'));
@@ -474,7 +482,7 @@ async function saveBehavior(f) {
   try {
     await S.db.doc('beh/' + id).set(rec);
     const title = `سلوك ${KIND[cat.kind]}: ${cat.label} · ${className(S.selCls)}`;
-    if (S.level === 'admin') for (const t of teachersOf(S.selCls)) await notify(t, 'behavior', S.selCls, title, desc.slice(0, 140), id);
+    if (S.role === 'admin') for (const t of teachersOf(S.selCls)) await notify(t, 'behavior', S.selCls, title, desc.slice(0, 140), id);
     else await notify('admin', 'behavior', S.selCls, title, desc.slice(0, 140) + ' · بواسطة ' + who(S.me), id);
     audit('رصد سلوك', id, cat.label); toast('حُفظ الرصد وأُبلغ المعني.'); $('#behForm').reset();
   } catch (x) { fail(x); }
@@ -489,8 +497,8 @@ function behList(filterCls) {
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-beh]'); if (!b) return; const id = b.dataset.beh; const r = S.beh[id]; if (!r) return;
   audit('اطلاع على سجل سلوك', id);
-  let snote = ''; if (S.level === 'admin') { try { const s = await S.db.doc('snotes/' + id).get(); snote = s.exists ? s.data().note || '' : ''; } catch (x) {} }
-  const isAdmin = S.level === 'admin';
+  let snote = ''; if (S.role === 'admin') { try { const s = await S.db.doc('snotes/' + id).get(); snote = s.exists ? s.data().note || '' : ''; } catch (x) {} }
+  const isAdmin = S.role === 'admin';
   const statuses = isAdmin ? Object.keys(ST) : (r.status === 'needs_clarification' ? ['needs_clarification'] : [r.status]);
   $('#dlgIn').innerHTML = `<h2>${esc(r.catLabel)} <span class="pill ${esc(r.kind)}">${esc(KIND[r.kind])}</span></h2><p class="muted small">${esc((S.students[r.student] || {}).name || '')} · ${esc(className(r.cls))} · ${esc(r.date)} الحصة ${esc(r.period)} · رصده ${esc(who(r.by))}</p>
   <p>${esc(r.desc)}</p>${r.action ? `<p class="small"><b>الإجراء:</b> ${esc(r.action)}</p>` : ''}
@@ -507,10 +515,10 @@ async function updateBehavior(f) {
   const id = f.get('id'); const ref = S.db.doc('beh/' + id); const note = String(f.get('note') || '').trim();
   try {
     const s = await ref.get(); if (!s.exists) return; const r = {...s.data()}; const to = f.get('status') || r.status;
-    if (to === r.status && !note && S.level !== 'admin') return toast('اكتب المستجد أولًا.', true);
+    if (to === r.status && !note && S.role !== 'admin') return toast('اكتب المستجد أولًا.', true);
     r.hist = [...(r.hist || []), {at:Date.now(), by:S.me, to, note}]; r.status = to; r.upd = Date.now();
     await ref.set(r);
-    if (S.level === 'admin') { const sn = String(f.get('snote') || ''); await S.db.doc('snotes/' + id).set({note:sn, at:Date.now()}); const tgt = new Set([r.by, ...teachersOf(r.cls)].filter(x => x && x !== S.me && S.staff[x])); for (const t of tgt) await notify(t, 'behavior_update', r.cls, `تحديث حالة سلوك: ${r.catLabel} · ${ST[to]}`, note, id); }
+    if (S.role === 'admin') { const sn = String(f.get('snote') || ''); await S.db.doc('snotes/' + id).set({note:sn, at:Date.now()}); const tgt = new Set([r.by, ...teachersOf(r.cls)].filter(x => x && x !== S.me && S.staff[x])); for (const t of tgt) await notify(t, 'behavior_update', r.cls, `تحديث حالة سلوك: ${r.catLabel} · ${ST[to]}`, note, id); }
     else await notify('admin', 'behavior_update', r.cls, `مستجد من المعلم: ${r.catLabel} · ${className(r.cls)}`, note + ' · ' + who(S.me), id);
     audit('تحديث سجل سلوك', id, ST[to]); $('#dlg').close(); toast('حُفظ التحديث وأُبلغ المعني.');
   } catch (x) { fail(x); }
@@ -537,13 +545,13 @@ document.addEventListener('click', async e => {
 function adminData() {
   const reqs = Object.entries(S.joinreq).filter(([id]) => !S.staff[id]);
   const teachers = (cfg().teachers || []);
-  const staffRows = Object.entries(S.staff).map(([id, s]) => `<tr><td>${esc(s.teacher || '')}</td><td>${esc(S.names[id] || '')}</td><td>${esc((s.classes || []).map(className).join('، '))}</td><td>${s.active === false ? 'معطل' : 'نشط'}</td><td><button class="btn sm ghost" data-staff="${esc(id)}">تعديل</button></td></tr>`).join('');
+  const staffRows = Object.entries(S.staff).map(([id, s]) => `<tr><td>${esc(s.teacher || '')}</td><td>${esc(S.names[id] || '')}</td><td>${esc((s.classes || []).map(className).join('، '))}</td><td>${s.role === 'supervisor' ? 'مشرف' : 'معلم'} · ${s.active === false ? 'معطل' : 'نشط'}</td><td><button class="btn sm ghost" data-staff="${esc(id)}">تعديل</button></td></tr>`).join('');
   const stCount = classes().map(c => `${esc(c.name)}: ${classStudents(c.id).length}`).join(' · ');
   return `<div class="section-title"><h2>طلبات ربط المعلمين</h2></div>
-  <div class="note small">يفتح المعلم رابط التطبيق بحسابه (بعد مشاركته معه بصلاحية «مساهم» Contributor)، فيظهر طلبه هنا. اربطه باسمه وفصوله ليرى بياناتها.</div>
+  <div class="note small">يفتح المعلم رابط التطبيق بحسابه (بعد دعوته من زر المشاركة)، فيضغط «إرسال طلب ربط» فيظهر طلبه هنا. اربطه باسمه وفصوله ليرى بياناتها.</div>
   <div class="card">${reqs.map(([id, r]) => `<div class="notif"><div class="b"><b>${esc(S.names[id] || 'مستخدم')}</b><div class="small muted">${stamp(r.at)}</div></div><button class="btn sm" data-staff="${esc(id)}">ربط</button></div>`).join('') || '<p class="muted">لا طلبات جديدة.</p>'}</div>
   <div class="section-title"><h2>المعلمون وصلاحياتهم</h2></div>
-  <div class="scroll"><table class="stack"><thead><tr><th>المعلم</th><th>الحساب</th><th>الفصول</th><th>الحالة</th><th></th></tr></thead><tbody>${staffRows || '<tr><td colspan="5" class="muted">لا معلمين مرتبطين بعد.</td></tr>'}</tbody></table></div>
+  <div class="scroll"><table class="stack"><thead><tr><th>الاسم</th><th>الحساب</th><th>الفصول</th><th>الدور والحالة</th><th></th></tr></thead><tbody>${staffRows || '<tr><td colspan="5" class="muted">لا معلمين مرتبطين بعد.</td></tr>'}</tbody></table></div>
   <div class="section-title"><h2>استيراد الطلاب</h2><span class="muted small">${stCount}</span></div>
   <form class="card" id="impForm"><div class="note small">انسخ من ملف Excel الأعمدة: م، الصف، الشعبة، الاسم (أو م، الشعبة، الاسم) والصقها هنا. يُتجاهل المكرر (الاسم نفسه في الفصل نفسه). تنتقل الأسماء من جهازك إلى قاعدة بيانات التطبيق مباشرة، ولا يُرسل أي منها إلى خدمة ذكاء اصطناعي.</div>
   <label for="imp_t">البيانات الملصقة</label><textarea id="imp_t" name="text" style="min-height:140px" placeholder="1&#9;11&#9;أ&#9;اسم الطالب"></textarea>
@@ -602,12 +610,13 @@ document.addEventListener('click', e => {
   $('#dlgIn').innerHTML = `<h2>ربط حساب معلم</h2><p class="muted small">الحساب: ${esc(S.names[id] || id)}</p><form id="staffForm"><input type="hidden" name="id" value="${esc(id)}">
   <label for="sf_t">اسم المعلم (من قائمة المعلمين)</label><input id="sf_t" name="teacher" list="tlist" value="${esc(s.teacher || '')}" required><datalist id="tlist">${teachers.map(t => `<option value="${esc(t.n)}">${esc(t.d)}</option>`).join('')}</datalist>
   <label style="margin-top:10px">الفصول المسندة</label><div class="checks">${classes().map(c => `<label><input type="checkbox" name="classes" value="${esc(c.id)}" ${(s.classes || []).includes(c.id) ? 'checked' : ''}> ${esc(c.name)}</label>`).join('')}</div>
+  <div style="margin-top:10px"><label for="sf_r">الدور</label><select id="sf_r" name="role"><option value="teacher" ${s.role !== 'supervisor' ? 'selected' : ''}>معلم (واجهة المعلم وفصوله فقط)</option><option value="supervisor" ${s.role === 'supervisor' ? 'selected' : ''}>مشرف (لوحة المشرف كاملة)</option></select></div>
   <div class="checks" style="margin-top:10px"><label><input type="checkbox" name="active" ${s.active === false ? '' : 'checked'}> الحساب نشط</label></div>
   <div class="row" style="margin-top:12px"><button class="btn" type="submit">حفظ</button><button class="btn ghost" type="button" id="dlgClose">إلغاء</button></div></form>`;
   $('#dlg').showModal();
 });
 async function saveStaff(f) {
-  const id = f.get('id'); const d = {teacher:String(f.get('teacher') || '').trim(), classes:f.getAll('classes'), active:f.get('active') === 'on', at:Date.now(), by:S.me};
+  const id = f.get('id'); const d = {teacher:String(f.get('teacher') || '').trim(), role:f.get('role') === 'supervisor' ? 'supervisor' : 'teacher', classes:f.getAll('classes'), active:f.get('active') === 'on', at:Date.now(), by:S.me};
   try { await S.db.doc('staff/' + id).set(d); audit('تعديل صلاحيات معلم', d.teacher, d.classes.join(',')); await notify(id, 'staff', '', 'حُدّثت صلاحياتك', 'الفصول: ' + (d.classes.map(className).join('، ') || 'لا شيء'), ''); $('#dlg').close(); toast('حُفظ.'); } catch (x) { fail(x); }
 }
 async function saveSettings(f) {
@@ -621,16 +630,16 @@ function startTeacher() {
   if (S.mode !== 'teacher') { S.mode = 'teacher'; S.tab = 'today'; S.draft = null; }
   if (!S.cfg) return gate('لم يهيئ المشرف النظام بعد.');
   subCommon(); subStaffData();
-  if (S.level !== 'admin' && S.me) sub('myreq', S.db.doc('joinreq/' + S.me), s => { S.myReq = s.exists; rerender(); });
+  if (S.role !== 'admin' && S.me) sub('myreq', S.db.doc('joinreq/' + S.me), s => { S.myReq = s.exists; rerender(); });
   rerender();
 }
 function renderTeacher() {
   if (busy()) return;
-  if (S.level !== 'admin' && (!S.staffMine || S.staffMine.active === false)) {
+  if (S.role !== 'admin' && (!S.staffMine || S.staffMine.active === false)) {
     return gate(S.staffMine ? 'حسابك معطل. راجع المشرف.' : (S.myReq ? 'أُرسل طلب ربط حسابك إلى المشرف. ستظهر فصولك هنا فور اعتماده.' : 'حسابك غير مرتبط بعد بفصول. اطلب الربط من المشرف.'), S.staffMine || S.myReq ? '' : `<button class="btn" id="reqJoin">إرسال طلب ربط</button>`);
   }
   const unread = Object.values(S.notif).filter(n => n.to === S.me && !n.read).length;
-  shell('واجهة المعلم', (S.staffMine ? S.staffMine.teacher : 'المشرف') + ' · ' + myClasses().map(className).join('، '), [['today', 'حصصي اليوم'], ['att', 'الحضور والسلوك'], ['inbox', 'إشعاراتي', unread || ''], ...(S.level === 'admin' ? [['back', 'لوحة المشرف']] : [])]);
+  shell('واجهة المعلم', (S.staffMine ? S.staffMine.teacher : 'المشرف') + ' · ' + myClasses().map(className).join('، '), [['today', 'حصصي اليوم'], ['att', 'الحضور والسلوك'], ['inbox', 'إشعاراتي', unread || ''], ...(S.role === 'admin' ? [['back', 'لوحة المشرف']] : [])]);
   if (S.tab === 'back') { location.hash = 'admin'; S.mode = ''; return; }
   const m = $('#main');
   m.innerHTML = S.tab === 'today' ? teacherToday() : S.tab === 'att' ? attView() + behForm() + behList(myClasses()) : inboxView(S.me);
@@ -650,7 +659,7 @@ function teacherToday() {
     <div class="kv"><span>آخر رصد حضور اليوم</span><span>${todayAtt ? 'الحصة ' + todayAtt.period + ' · غائب ' + Object.values(todayAtt.marks || {}).filter(v => v === 'absent').length : '—'}</span></div>
     <div class="scroll" style="margin-top:8px"><table><thead><tr><th>ح</th><th>الوقت</th><th>المادة</th><th>المعلم</th></tr></thead><tbody>${t.dow <= 4 ? list : '<tr><td colspan="4" class="muted">لا دراسة اليوم.</td></tr>'}</tbody></table></div></div>`;
   }).join('');
-  return `<div class="section-title"><h2>${dateText(Date.now())}</h2></div>${S.level === 'admin' ? '<div class="note small">أنت تعرض واجهة المعلم بصلاحية المشرف.</div>' : ''}<div class="grid">${rows || '<p class="muted">لا فصول مسندة.</p>'}</div>`;
+  return `<div class="section-title"><h2>${dateText(Date.now())}</h2></div>${S.role === 'admin' ? '<div class="note small">أنت تعرض واجهة المعلم بصلاحية المشرف.</div>' : ''}<div class="grid">${rows || '<p class="muted">لا فصول مسندة.</p>'}</div>`;
 }
 
 /* ================= شاشة الفصل ================= */
