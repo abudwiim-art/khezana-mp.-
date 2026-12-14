@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مركز الإشراف الصفي الذكي</title>
+<meta name="claude:search" content="تطبيق إشراف صفي مدرسي عربي: لوحة مشرف لمتابعة الحصص والحضور والسلوك، وواجهة معلم، وشاشات فصول تعرض الحصة والساعة والنشاط والمؤقت. ألوان كحلية وحمراء وبيضاء بخط Almarai. يشبه لوحات إدارة الفصول والشاشات الصفية التفاعلية.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Almarai:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--navy:#0B1F4D;--red:#C62828;--white:#fff;--ink:#0B1F4D;--muted:#5b6478;--line:#d9dde7;--soft:#f3f5f9;--ok:#1f7a4a;--warn:#b26a00}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--soft);color:var(--ink);font:16px/1.55 Almarai,Tahoma,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit}
+h1,h2,h3{margin:0;line-height:1.2}
+.hidden{display:none!important}
+header.top{background:var(--navy);color:#fff;display:flex;align-items:center;gap:14px;padding:10px 18px;flex-wrap:wrap}
+header.top img{height:48px;background:#fff;border-radius:8px;padding:3px}
+header.top .t b{display:block;font-size:19px}header.top .t span{font-size:13px;opacity:.85}
+header.top .clock{margin-inline-start:auto;text-align:left;font-size:14px}
+header.top .clock b{font-size:20px;display:block}
+nav.tabs{display:flex;gap:4px;background:#fff;border-bottom:3px solid var(--red);padding:0 12px;overflow-x:auto}
+nav.tabs button{flex:none;border:0;background:none;padding:13px 14px;font-weight:700;color:var(--muted);cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-3px;min-height:44px}
+nav.tabs button.on{color:var(--navy);border-color:var(--navy)}
+nav.tabs .badge{background:var(--red);color:#fff;border-radius:99px;padding:0 7px;font-size:12px;margin-inline-start:4px}
+main{max-width:1240px;margin:0 auto;padding:18px 16px 60px}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr))}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px}
+.card h3{font-size:18px;margin-bottom:8px}
+.cls-card .head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#aab;margin-inline-end:6px}
+.dot.on{background:var(--ok)}
+.kv{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px dashed var(--line);font-size:15px}
+.kv:last-child{border:0}.kv span:first-child{color:var(--muted)}
+.stats{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.stat{flex:1 1 52px;background:var(--soft);border-radius:8px;padding:6px;text-align:center}
+.stat b{display:block;font-size:22px}.stat span{font-size:12px;color:var(--muted)}
+.btn{border:0;background:var(--navy);color:#fff;border-radius:8px;padding:10px 16px;font-weight:700;cursor:pointer;min-height:44px}
+.btn.red{background:var(--red)}.btn.ghost{background:#fff;color:var(--navy);border:1.5px solid var(--navy)}
+.btn.sm{padding:6px 10px;min-height:36px;font-size:14px}
+.btn:disabled{opacity:.5;cursor:default}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+.row>*{flex:1 1 160px}
+label{display:block;font-size:14px;color:var(--muted);margin-bottom:4px}
+input,select,textarea{width:100%;border:1.5px solid var(--line);border-radius:8px;padding:9px 10px;font-size:16px;background:#fff;color:var(--ink)}
+textarea{min-height:80px;resize:vertical}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.section-title{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:22px 0 10px;flex-wrap:wrap}
+.section-title h2{font-size:22px}
+table{width:100%;border-collapse:collapse;background:#fff;font-size:15px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:start;vertical-align:top}
+th{background:var(--navy);color:#fff;font-weight:700}
+.scroll{overflow-x:auto}
+.pill{display:inline-block;border-radius:99px;padding:1px 10px;font-size:13px;font-weight:700;background:var(--soft)}
+.pill.positive{background:#e3f3ea;color:var(--ok)}.pill.followup{background:#fff1dc;color:var(--warn)}.pill.urgent{background:#fde4e4;color:var(--red)}
+.att-row{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.att-row .nm{flex:1 1 200px;font-weight:700}
+.seg{display:flex;gap:4px;flex-wrap:wrap}
+.seg button{border:1.5px solid var(--line);background:#fff;border-radius:8px;padding:6px 10px;min-height:40px;cursor:pointer;font-weight:700;color:var(--muted)}
+.seg button.on[data-v=present]{background:var(--ok);border-color:var(--ok);color:#fff}
+.seg button.on[data-v=absent]{background:var(--red);border-color:var(--red);color:#fff}
+.seg button.on[data-v=late]{background:var(--warn);border-color:var(--warn);color:#fff}
+.seg button.on[data-v=excused]{background:var(--navy);border-color:var(--navy);color:#fff}
+.note{background:#fff8e6;border:1px solid #f0d9a4;border-radius:10px;padding:10px 14px;font-size:14px;margin:10px 0}
+.err{background:#fde4e4;border-color:#f1b5b5}
+.muted{color:var(--muted)}.small{font-size:13px}
+.toast{position:fixed;bottom:18px;inset-inline-start:18px;background:var(--navy);color:#fff;padding:12px 18px;border-radius:10px;z-index:50;box-shadow:0 6px 20px #0003;max-width:90vw}
+.toast.bad{background:var(--red)}
+.notif{display:flex;gap:10px;padding:10px;border-bottom:1px solid var(--line);align-items:flex-start}
+.notif.unread{background:#eef2fb}
+.notif .b{flex:1}
+dialog{border:0;border-radius:14px;padding:0;max-width:min(640px,94vw);width:100%}
+dialog::backdrop{background:#0b1f4d88}
+dialog .in{padding:18px}
+.checks{display:flex;gap:10px;flex-wrap:wrap}
+.checks label{display:flex;gap:6px;align-items:center;color:var(--ink);font-weight:700;background:var(--soft);padding:8px 12px;border-radius:8px;margin:0;cursor:pointer}
+.checks input{width:auto}
+.gate{max-width:640px;margin:60px auto;text-align:center}
+.gate img{height:120px}
+.links a{display:block;padding:12px;margin:8px 0;background:#fff;border:1px solid var(--line);border-radius:10px;color:var(--navy);font-weight:700;text-decoration:none}
+/* شاشة الفصل */
+body.screen{background:var(--navy);overflow:hidden}
+#scr{position:fixed;inset:0;display:flex;flex-direction:column;background:#fff}
+#scr .bar{background:var(--navy);color:#fff;display:flex;align-items:center;gap:2vw;padding:1.2vh 2.5vw;min-height:11vh}
+#scr .bar img{height:8vh;background:#fff;border-radius:.6vh;padding:.3vh}
+#scr .cls{font-size:4.2vh;font-weight:800}#scr .sch{font-size:2.2vh;opacity:.85}
+#scr .clk{margin-inline-start:auto;text-align:left}#scr .clk b{font-size:5vh;display:block;line-height:1}#scr .clk span{font-size:2.2vh;opacity:.85}
+#scr .stage{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:3vh 5vw;text-align:center;overflow:hidden}
+#scr .type{color:var(--red);font-weight:800;font-size:3vh}
+#scr .title{font-size:6vh;font-weight:800;margin:1vh 0 2vh;line-height:1.3}
+#scr .body{font-size:4.4vh;line-height:1.55;max-width:85vw;white-space:pre-wrap}
+#scr .opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2vh 2vw;margin-top:4vh;width:80vw}
+#scr .opt{font-size:4vh;font-weight:700;padding:2.6vh 2vw;border-radius:1.6vh;border:.4vh solid var(--navy);background:#fff;color:var(--navy);cursor:pointer}
+#scr .opt.chosen{background:var(--navy);color:#fff}#scr .opt.right{background:var(--ok);border-color:var(--ok);color:#fff}#scr .opt.wrong{background:var(--red);border-color:var(--red);color:#fff}
+#scr .timer{font-size:12vh;font-weight:800;font-variant-numeric:tabular-nums;line-height:1;margin-top:3vh}
+#scr .timer.low{color:var(--red)}
+#scr .foot{display:flex;align-items:center;gap:2vw;padding:1.2vh 2.5vw;background:var(--soft);font-size:2.6vh;min-height:7vh}
+#scr .foot .msg{flex:1;text-align:center;font-weight:700}
+#scr .ann{background:var(--red);color:#fff;font-size:4vh;font-weight:800;padding:2vh 3vw;text-align:center}
+#scr .motiv{font-size:7vh;font-weight:800;color:var(--navy);line-height:1.4}
+#scr .now{font-size:4vh;color:var(--muted)}#scr .subj{font-size:9vh;font-weight:800;margin:1vh 0}#scr .next{font-size:3.4vh;color:var(--muted)}
+#scr .conn{position:fixed;top:1.5vh;left:1.5vw;font-size:2vh;padding:.5vh 1.2vw;border-radius:99px;background:var(--red);color:#fff;font-weight:700}
+#scr .fs{position:fixed;bottom:9vh;left:1.5vw;opacity:.35}
+@media (prefers-reduced-motion:no-preference){.toast{transition:opacity .3s}}
+@media(max-width:600px){table{font-size:13px}main{padding:12px 10px 60px}header.top img{height:38px}}
+</style>
+</head>
+<body>
+<div id="app"><div class="gate"><img src="%%LOGO%%" alt="شعار مدارس الإيمان"><h1 style="margin-top:16px">مركز الإشراف الصفي الذكي</h1><p class="muted">جارٍ التحميل والتحقق من الصلاحية…</p></div></div>
+<dialog id="dlg"><div class="in" id="dlgIn"></div></dialog>
+<script>
+{
+const LOGO = "%%LOGO%%";
+const VERSION = "1.0.0";
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const DAYS = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
+const ATT = {present:'حاضر', absent:'غائب', late:'متأخر', excused:'مستأذن'};
+const KIND = {positive:'إيجابي', followup:'يحتاج متابعة', urgent:'عاجل'};
+const ST = {new:'جديد', seen:'تم الاطلاع', needs_clarification:'يحتاج استيضاحًا', in_progress:'قيد المعالجة', following:'قيد المتابعة', resolved:'تمت المعالجة', closed:'مغلق'};
+const OPEN = ['new','seen','needs_clarification','in_progress','following'];
+const TYPES = {opening_question:'سؤال بداية الحصة', mcq:'اختيار من متعدد', true_false:'صواب وخطأ', exit_ticket:'تذكرة الخروج', timer:'مؤقت', message:'رسالة تحفيزية'};
+const DEF_CATS = [['positive',['المبادرة','التعاون','الاحترام','المشاركة','تحمل المسؤولية','الالتزام','التحسن الملحوظ']],['followup',['التأخر','عدم الاستعداد','المقاطعة','الإخلال بالنظام','عدم الالتزام بالتعليمات']],['urgent',['الاعتداء','التنمر','التهديد','المخالفات الجسيمة']]];
+
+/* ===== الوقت بتوقيت البحرين ===== */
+const fmt = new Intl.DateTimeFormat('en-CA', {timeZone:'Asia/Bahrain', year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', hourCycle:'h23', weekday:'short'});
+function bh(t = Date.now()) {
+  const p = Object.fromEntries(fmt.formatToParts(new Date(t)).map(x => [x.type, x.value]));
+  const dow = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].indexOf(p.weekday);
+  return {date:`${p.year}-${p.month}-${p.day}`, hm:`${p.hour}:${p.minute}`, dow};
+}
+const clockText = t => new Date(t).toLocaleTimeString('ar-BH-u-nu-latn', {hour:'2-digit', minute:'2-digit', hour12:true, timeZone:'Asia/Bahrain'});
+const dateText = t => new Date(t).toLocaleDateString('ar-BH-u-nu-latn', {weekday:'long', day:'numeric', month:'long', year:'numeric', timeZone:'Asia/Bahrain'});
+const stamp = t => t ? new Date(t).toLocaleString('ar-BH-u-nu-latn', {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit', timeZone:'Asia/Bahrain'}) : '';
+
+/* ===== الحالة العامة ===== */
+const S = {db:null, user:null, room:null, me:null, level:'none', cfg:null, tt:{}, screens:{}, staff:{}, staffMine:null, students:{}, beh:{}, notif:{}, logs:{}, peers:[], joinreq:{}, activities:{}, att:{}, tab:'dash', names:{}};
+let toastT;
+function toast(msg, bad) { let d = $('.toast'); if (!d) { d = document.createElement('div'); document.body.appendChild(d); } d.className = 'toast' + (bad ? ' bad' : ''); d.textContent = msg; clearTimeout(toastT); toastT = setTimeout(() => d.remove(), 3500); }
+function fail(e) { console.error(e); const c = e && e.code; toast(c === 'invalid_argument' ? 'رُفضت العملية: لا تملك صلاحية هذا الإجراء.' : c === 'quota_exceeded' ? 'امتلأت سعة قاعدة البيانات.' : 'تعذر الحفظ، حاول مرة أخرى.', true); }
+const cfg = () => S.cfg || {};
+const classes = () => cfg().classes || [];
+const className = id => (classes().find(c => c.id === id) || {}).name || id;
+const periods = () => cfg().periods || [];
+function cats() { if (cfg().categories && cfg().categories.length) return cfg().categories; let n = 0; return DEF_CATS.flatMap(([k, l]) => l.map(x => ({id:'cat' + String(++n).padStart(2, '0'), label:x, kind:k}))); }
+function periodAt(hm) { return periods().find(p => hm >= p.start && hm < p.end) || null; }
+function nextPeriod(hm) { return periods().find(p => p.start > hm) || null; }
+function slot(cls, dow, p) { const d = (S.tt[cls] || {}).days || {}; return ((d[dow] || {})[p] || []); }
+const slotText = a => a.map(x => x.s).join(' / ');
+const slotTeach = a => a.map(x => x.t).join('، ');
+function myClasses() { if (S.level === 'admin') return classes().map(c => c.id); return (S.staffMine && S.staffMine.active !== false) ? (S.staffMine.classes || []) : []; }
+
+/* ===== سجل التدقيق: كل مستخدم يكتب في مساره الخاص، والمشرف وحده يقرأ ===== */
+let auditQ = Promise.resolve();
+function audit(action, target, detail) {
+  if (!S.db || !S.me || S.level === 'view') return;
+  auditQ = auditQ.then(async () => {
+    const day = bh().date; const ref = S.db.doc(`audit/${S.me}/d/${day}`);
+    const snap = await ref.get(); const cur = snap.exists ? [...(snap.data().e || [])] : [];
+    cur.push({at:Date.now(), a:action, t:target || '', x:detail || ''}); if (cur.length > 400) cur.splice(0, cur.length - 400);
+    await ref.set({e:cur, day});
+  }).catch(e => console.warn('audit', e));
+}
+async function notify(to, type, cls, title, body, ref) {
+  try { await S.db.collection('notif').doc(uid()).set({at:Date.now(), to, type, cls:cls || '', title, body:body || '', ref:ref || '', read:false, by:S.me}); } catch (e) { console.warn(e); }
+}
+function teachersOf(cls) { return Object.entries(S.staff).filter(([, s]) => s.active !== false && (s.classes || []).includes(cls)).map(([id]) => id); }
+async function names(ids) { ids = [...new Set(ids.filter(x => x && !(x in S.names)))]; if (!ids.length || !S.user || !S.user.profiles) return; try { const ps = await S.user.profiles(ids); ids.forEach(i => S.names[i] = (ps[i] && ps[i].name) || ''); } catch (e) {} }
+const who = id => { if (!id) return ''; const st = S.staff[id]; if (st && st.teacher) return st.teacher; return S.names[id] || (id === S.me ? 'أنت' : 'مستخدم'); };
+
+/* ===== التوجيه ===== */
+function route() { return (location.hash || '').replace('#', ''); }
+window.addEventListener('hashchange', () => boot2());
+
+/* ===== الإقلاع ===== */
+async function boot() {
+  const tm = setTimeout(() => { if (!S.db) gate('تعذر الاتصال بقاعدة البيانات. تأكد من تسجيل الدخول إلى Claude بحساب مصرح له، ثم أعد فتح الرابط.'); }, 12000);
+  const [db, user] = await Promise.all([claude.use('db'), claude.use('user')]);
+  clearTimeout(tm);
+  S.db = db; S.user = user;
+  if (!db) return gate('هذا الرابط يتطلب تسجيل الدخول بحساب مصرح له من إدارة المدرسة.');
+  let canEdit = false, canWrite = null;
+  try { canEdit = !!(user && await user.canEdit()); } catch (e) {}
+  try { canWrite = user ? await user.can('data.write') : null; } catch (e) {}
+  try { S.me = user ? await user.id() : null; } catch (e) {}
+  S.level = canEdit ? 'admin' : (canWrite === false ? 'view' : 'interact');
+  claude.use('room').then(r => { S.room = r; if (r) { r.onPeers(p => { S.peers = p || []; if (S.level === 'admin' && S.tab === 'dash') renderAdmin(); if (S.level === 'admin' && S.tab === 'acts') renderAdmin(); }); presence(); } });
+  // البيانات العامة غير الشخصية
+  db.doc('config/main').onSnapshot(s => { S.cfg = s.exists ? s.data() : null; boot2(); }, e => gate('تعذر قراءة الإعدادات.'));
+  boot2();
+}
+function gate(msg, extra) { document.body.className = ''; $('#app').innerHTML = `<div class="gate"><img src="${LOGO}" alt="شعار مدارس الإيمان"><h1 style="margin:16px 0 8px">مركز الإشراف الصفي الذكي</h1><p>${esc(msg)}</p>${extra || ''}</div>`; }
+
+let started = '';
+function boot2() {
+  if (!S.db) return;
+  const r = route();
+  const m = r.match(/^class-(.+)$/);
+  if (m) return startScreen(m[1]);
+  if (S.level === 'view') {
+    return gate('صلاحيتك عرض فقط. هذا الحساب مخصص لشاشات الفصول: اختر شاشة الفصل.', `<div class="links">${classes().map(c => `<a href="#class-${esc(c.id)}">شاشة ${esc(c.name)}</a>`).join('') || '<p class="muted">لم تُضبط الفصول بعد.</p>'}</div>`);
+  }
+  if (S.level === 'admin' && r !== 'teacher') return startAdmin();
+  return startTeacher();
+}
+
+/* ===== الاشتراكات (مرة واحدة لكل مسار) ===== */
+const subs = {};
+function sub(key, q, fn) { if (subs[key]) return; subs[key] = q.onSnapshot(fn, e => { console.warn(key, e); }); }
+function subCommon() {
+  classes().forEach(c => {
+    sub('tt-' + c.id, S.db.doc('timetable/' + c.id), s => { S.tt[c.id] = s.exists ? s.data() : {}; rerender(); });
+    sub('scr-' + c.id, S.db.doc('screens/' + c.id), s => { S.screens[c.id] = s.exists ? s.data() : {}; rerender(); });
+  });
+}
+function subStaffData() {
+  sub('staff', S.db.collection('staff'), s => { S.staff = {}; s.docs.forEach(d => S.staff[d.id] = d.data()); S.staffMine = S.staff[S.me] || null; names(Object.keys(S.staff)); rerender(); });
+  sub('students', S.db.collection('students'), s => { S.students = {}; s.docs.forEach(d => S.students[d.id] = d.data()); rerender(); });
+  const since = Date.now() - 45 * 864e5;
+  sub('beh', S.db.collection('beh').where('at', '>=', since).orderBy('at', 'desc').limit(800), s => { S.beh = {}; s.docs.forEach(d => S.beh[d.id] = d.data()); names(Object.values(S.beh).map(b => b.by)); rerender(); });
+  sub('notif', S.db.collection('notif').where('at', '>=', since).orderBy('at', 'desc').limit(500), s => { S.notif = {}; s.docs.forEach(d => S.notif[d.id] = d.data()); rerender(); });
+  sub('att', S.db.collection('att').where('date', '==', bh().date), s => { S.att = {}; s.docs.forEach(d => S.att[d.id] = d.data()); names(Object.values(S.att).map(a => a.by)); rerender(); });
+}
+let rq = 0;
+/* لا يُعاد رسم نموذج يكتب فيه المستخدم؛ تُحدّث الأجزاء الحية فقط */
+function busy() { const m = $('#main'); if (!m || S.dirtyTab !== S.tab || S.dirtyMode !== S.mode) return false; return true; }
+document.addEventListener('input', e => { if (e.target.closest('#main form') && !e.target.closest('#dlg')) { S.dirtyTab = S.tab; S.dirtyMode = S.mode; } });
+function clean() { S.dirtyTab = null; rerender(); }
+document.addEventListener('click', e => { if (e.target.closest('[data-tab]')) S.dirtyTab = null; });
+function rerender() { cancelAnimationFrame(rq); rq = requestAnimationFrame(() => { if (S.mode === 'admin') renderAdmin(); else if (S.mode === 'teacher') renderTeacher(); else if (S.mode === 'screen') renderScreen(); }); }
+
+/* ===== الهيكل العام ===== */
+function shell(title, sub, tabs) {
+  if (!$('#shell')) {
+    document.body.className = '';
+    $('#app').innerHTML = `<div id="shell"><header class="top"><img src="${LOGO}" alt="شعار مدارس الإيمان"><div class="t"><b>${esc(title)}</b><span id="hsub"></span></div><div class="clock"><b id="hclk"></b><span id="hdate"></span></div></header><nav class="tabs" id="tabs"></nav><main id="main"></main></div>`;
+  }
+  $('#hsub').textContent = sub;
+  $('#tabs').innerHTML = tabs.map(([k, l, b]) => `<button data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${esc(l)}${b ? `<span class="badge">${b}</span>` : ''}</button>`).join('');
+}
+document.addEventListener('click', e => { const t = e.target.closest('[data-tab]'); if (t) { S.tab = t.dataset.tab; rerender(); } });
+setInterval(() => { const c = $('#hclk'); if (c) { c.textContent = clockText(Date.now()); $('#hdate').textContent = dateText(Date.now()); } }, 1000);
+
+/* ================= لوحة المشرف ================= */
+function startAdmin() {
+  if (S.mode !== 'admin') { S.mode = 'admin'; S.tab = 'dash'; started = 'admin'; }
+  if (!S.cfg) return renderSetupNeeded();
+  subCommon(); subStaffData();
+  sub('acts', S.db.collection('activities').orderBy('at', 'desc').limit(200), s => { S.activities = {}; s.docs.forEach(d => S.activities[d.id] = d.data()); rerender(); });
+  sub('logs', S.db.collection('log').where('at', '>=', Date.now() - 7 * 864e5).orderBy('at', 'desc').limit(300), s => { S.logs = {}; s.docs.forEach(d => S.logs[d.id] = d.data()); rerender(); });
+  sub('joinreq', S.db.collection('joinreq'), s => { S.joinreq = {}; s.docs.forEach(d => S.joinreq[d.id] = d.data()); names(Object.keys(S.joinreq)); rerender(); });
+  rerender();
+}
+function renderSetupNeeded() {
+  gate('قاعدة البيانات فارغة: لم تُستورد الإعدادات الأساسية (الفصول وأوقات الحصص) بعد. اطلب من مدير النظام تهيئتها.');
+}
+const unreadAdmin = () => Object.values(S.notif).filter(n => n.to === 'admin' && !n.read).length;
+function renderAdmin() {
+  if (!S.cfg) return renderSetupNeeded();
+  if (busy()) { if (S.tab === 'acts') liveOnly(); return; }
+  const pend = Object.keys(S.joinreq).filter(id => !S.staff[id]).length;
+  shell(cfg().appName || 'مركز الإشراف الصفي الذكي', (cfg().school || 'مدارس الإيمان – قسم البنين') + ' · لوحة المشرف', [['dash', 'لوحة القيادة'], ['acts', 'الأنشطة والشاشات'], ['beh', 'الحضور والسلوك'], ['inbox', 'الوارد', unreadAdmin() || ''], ['data', 'إدارة البيانات', pend || ''], ['teacher', 'واجهة المعلم']]);
+  const m = $('#main');
+  if (S.tab === 'teacher') { location.hash = 'teacher'; return; }
+  m.innerHTML = ({dash: adminDash, acts: adminActs, beh: adminBeh, inbox: () => inboxView('admin'), data: adminData})[S.tab]();
+}
+function screenOnline(cls) { return S.peers.find(p => p && p.presence && p.presence.screen === cls); }
+function adminDash() {
+  const t = bh(); const p = periodAt(t.hm); const nx = nextPeriod(t.hm);
+  const today = Object.values(S.beh).filter(b => b.date === t.date);
+  const cards = classes().map(c => {
+    const sl = p ? slot(c.id, t.dow, p.p) : [];
+    const on = screenOnline(c.id); const sc = S.screens[c.id] || {}; const act = sc.act;
+    const atts = Object.values(S.att).filter(a => a.cls === c.id);
+    const latest = atts.sort((a, b) => b.period - a.period)[0];
+    const cnt = {present:0, absent:0, late:0, excused:0}; if (latest) Object.values(latest.marks || {}).forEach(v => cnt[v] = (cnt[v] || 0) + 1);
+    const bc = today.filter(b => b.cls === c.id);
+    return `<div class="card cls-card"><div class="head"><h3>${esc(c.name)}</h3><span class="small"><span class="dot ${on ? 'on' : ''}"></span>${on ? 'الشاشة متصلة' : 'الشاشة غير متصلة'}</span></div>
+      <div class="kv"><span>الحصة الحالية</span><span>${p ? 'الحصة ' + p.p + ' · ' + esc(slotText(sl) || '—') : 'لا حصة الآن'}</span></div>
+      <div class="kv"><span>المعلم</span><span>${esc(slotTeach(sl) || '—')}</span></div>
+      <div class="kv"><span>نشاط الشاشة</span><span>${act ? esc(TYPES[act.type] || '') + ' · ' + actStatus(act) + (on && on.presence.ack === act.id ? ' · استلمته الشاشة' : '') : 'لا يوجد'}</span></div>
+      <div class="kv"><span>آخر رصد حضور</span><span>${latest ? 'الحصة ' + latest.period : 'لم يُرصد اليوم'}</span></div>
+      <div class="stats"><div class="stat"><b>${cnt.present}</b><span>حاضر</span></div><div class="stat"><b style="color:var(--red)">${cnt.absent}</b><span>غائب</span></div><div class="stat"><b style="color:var(--warn)">${cnt.late}</b><span>متأخر</span></div><div class="stat"><b>${bc.length}</b><span>سلوك اليوم</span></div></div>
+      <div class="row" style="margin-top:10px"><button class="btn sm ghost" data-go="acts" data-cls="${esc(c.id)}">إرسال نشاط</button><button class="btn sm ghost" data-go="beh" data-cls="${esc(c.id)}">الحضور والسلوك</button></div></div>`;
+  }).join('');
+  const open = Object.values(S.beh).filter(b => b.kind !== 'positive' && OPEN.includes(b.status));
+  const urgent = open.filter(b => b.kind === 'urgent');
+  return `<div class="section-title"><h2>${dateText(Date.now())}</h2><span class="muted">${p ? `الحصة ${p.p} (${p.start}–${p.end})` : nx ? `الحصة التالية ${nx.p} تبدأ ${nx.start}` : 'انتهى اليوم الدراسي'}</span></div>
+  ${Object.keys(S.students).length ? '' : '<div class="note">لم تُستورد قوائم الطلاب بعد. استوردها من «إدارة البيانات» لتفعيل الحضور ورصد السلوك.</div>'}
+  <div class="grid">${cards}</div>
+  <div class="grid" style="margin-top:14px"><div class="card"><h3>حالات مفتوحة</h3><div class="stats"><div class="stat"><b>${open.length}</b><span>تحتاج متابعة</span></div><div class="stat"><b style="color:var(--red)">${urgent.length}</b><span>عاجلة</span></div><div class="stat"><b>${unreadAdmin()}</b><span>إشعارات غير مقروءة</span></div></div></div>
+  <div class="card"><h3>المعلمون المرتبطون</h3><p class="muted small">${Object.values(S.staff).filter(s => s.active !== false).length} معلم مرتبط بحسابه. ${Object.keys(S.joinreq).filter(id => !S.staff[id]).length} طلب ربط بانتظار الاعتماد.</p></div></div>`;
+}
+document.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (!g) return; S.tab = g.dataset.go; S.selCls = g.dataset.cls || S.selCls; rerender(); });
+function actStatus(a) { return ({sent:'أُرسل', started:'بدأ', paused:'متوقف مؤقتًا', completed:'انتهى'})[a.status] || ''; }
+
+/* ----- الأنشطة والشاشات ----- */
+function adminActs() {
+  const sel = S.selCls;
+  const live = classes().map(c => liveCard(c)).join('');
+  const lib = Object.entries(S.activities).slice(0, 30).map(([id, a]) => `<tr><td>${esc(TYPES[a.type] || a.type)}</td><td>${esc(a.title || '')}</td><td>${stamp(a.at)}</td><td><button class="btn sm ghost" data-reuse="${esc(id)}">إعادة استخدام</button></td></tr>`).join('');
+  return `<div class="section-title"><h2>حالة الشاشات الآن</h2><span class="muted small">تُحدّث لحظيًا</span></div><div class="grid" id="live">${live}</div>
+  <div class="section-title"><h2>إرسال نشاط إلى الشاشات</h2></div>
+  <form class="card" id="actForm">
+    <label>الفصول المستهدفة</label><div class="checks">${classes().map(c => `<label><input type="checkbox" name="cls" value="${esc(c.id)}" ${!sel || sel === c.id ? 'checked' : ''}> ${esc(c.name)}</label>`).join('')}</div>
+    <div class="row" style="margin-top:12px"><div><label for="a_type">نوع النشاط</label><select id="a_type" name="type">${Object.entries(TYPES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></div>
+    <div><label for="a_dur">المدة بالدقائق</label><input id="a_dur" name="dur" type="number" min="0" max="90" step="0.5" value="3"></div></div>
+    <div style="margin-top:10px"><label for="a_title">العنوان</label><input id="a_title" name="title" maxlength="120" required></div>
+    <div style="margin-top:10px"><label for="a_body">النص أو السؤال</label><textarea id="a_body" name="body" maxlength="1200"></textarea></div>
+    <div id="optsBox" style="margin-top:10px"><label for="a_opts">الخيارات (سطر لكل خيار، 2 إلى 6)</label><textarea id="a_opts" name="opts" maxlength="800"></textarea>
+    <div class="row" style="margin-top:8px"><div><label for="a_cor">رقم الإجابة الصحيحة (لا تُرسل إلى الشاشة قبل الكشف)</label><input id="a_cor" name="cor" type="number" min="1" max="6"></div></div></div>
+    <div id="ansBox" style="margin-top:10px"><label for="a_ans">الإجابة النموذجية (تظهر عند الكشف فقط)</label><input id="a_ans" name="ans" maxlength="400"></div>
+    <div class="row" style="margin-top:12px"><button class="btn" type="submit">إرسال إلى الشاشات</button><label class="checks" style="margin:0"><label><input type="checkbox" name="autostart" checked> ابدأ فورًا</label></label></div>
+  </form>
+  <div class="section-title"><h2>إعلان ورسالة تحفيزية</h2></div>
+  <form class="card" id="annForm"><label>الفصول</label><div class="checks">${classes().map(c => `<label><input type="checkbox" name="cls" value="${esc(c.id)}" checked> ${esc(c.name)}</label>`).join('')}</div>
+    <div class="row" style="margin-top:10px"><div style="flex:3 1 260px"><label for="ann_t">نص الإعلان (شريط أحمر أعلى الشاشة)</label><input id="ann_t" name="text" maxlength="200"></div><div><label for="ann_m">المدة بالدقائق</label><input id="ann_m" name="min" type="number" min="1" max="480" value="15"></div></div>
+    <div class="row" style="margin-top:10px"><button class="btn red" name="go" value="ann" type="submit">بث الإعلان</button><button class="btn ghost" type="button" id="annClear">إزالة الإعلان</button></div></form>
+  <div class="section-title"><h2>النشاطات السابقة</h2></div><div class="scroll"><table><thead><tr><th>النوع</th><th>العنوان</th><th>التاريخ</th><th></th></tr></thead><tbody>${lib || '<tr><td colspan="4" class="muted">لا توجد نشاطات بعد.</td></tr>'}</tbody></table></div>`;
+}
+function liveOnly() { const l = $('#live'); if (l) l.innerHTML = classes().map(c => liveCard(c)).join(''); }
+function liveCard(c) {
+  const sc = S.screens[c.id] || {}; const a = sc.act; const on = screenOnline(c.id);
+  let ctl = '<p class="muted small">لا نشاط على الشاشة.</p>';
+  if (a) {
+    const left = a.status === 'started' && a.endsAt ? Math.max(0, Math.round((a.endsAt - Date.now()) / 1000)) : (a.remaining ?? null);
+    ctl = `<div class="kv"><span>${esc(TYPES[a.type] || '')}</span><span>${esc(a.title || '')}</span></div>
+    <div class="kv"><span>الحالة</span><span>${actStatus(a)}${on && on.presence.ack === a.id ? ' · استلمته الشاشة' : on ? ' · بانتظار الاستلام' : ''}</span></div>
+    ${left !== null && a.type !== 'message' ? `<div class="kv"><span>المتبقي</span><span data-left="${esc(c.id)}">${mmss(left)}</span></div>` : ''}
+    ${a.revealed ? '<div class="kv"><span>الإجابة</span><span>مكشوفة</span></div>' : ''}
+    <div class="row" style="margin-top:8px">
+      ${a.status === 'sent' || a.status === 'paused' ? `<button class="btn sm" data-ctl="start" data-cls="${esc(c.id)}">${a.status === 'paused' ? 'استئناف' : 'بدء'}</button>` : ''}
+      ${a.status === 'started' ? `<button class="btn sm ghost" data-ctl="pause" data-cls="${esc(c.id)}">إيقاف مؤقت</button><button class="btn sm ghost" data-ctl="extend" data-cls="${esc(c.id)}">+1 دقيقة</button>` : ''}
+      ${a.status !== 'completed' ? `<button class="btn sm ghost" data-ctl="end" data-cls="${esc(c.id)}">إنهاء</button>` : `<button class="btn sm ghost" data-ctl="restart" data-cls="${esc(c.id)}">إعادة</button>`}
+      ${a.hasKey && !a.revealed ? `<button class="btn sm red" data-ctl="reveal" data-cls="${esc(c.id)}">كشف الإجابة</button>` : ''}
+      <button class="btn sm ghost" data-ctl="clear" data-cls="${esc(c.id)}">مسح الشاشة</button></div>`;
+  }
+  return `<div class="card"><div class="cls-card"><div class="head"><h3>${esc(c.name)}</h3><span class="small"><span class="dot ${on ? 'on' : ''}"></span>${on ? 'متصلة' : 'غير متصلة'}</span></div></div>${sc.ann && sc.ann.until > Date.now() ? `<div class="note small">إعلان: ${esc(sc.ann.text)}</div>` : ''}${ctl}</div>`;
+}
+const mmss = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+setInterval(() => document.querySelectorAll('[data-left]').forEach(el => { const a = (S.screens[el.dataset.left] || {}).act; if (a && a.status === 'started' && a.endsAt) el.textContent = mmss(Math.max(0, Math.round((a.endsAt - Date.now()) / 1000))); }), 1000);
+
+document.addEventListener('change', e => { if (e.target.id === 'a_type') typeFields(); });
+function typeFields() { const t = $('#a_type'); if (!t) return; const v = t.value; $('#optsBox').classList.toggle('hidden', v !== 'mcq'); $('#ansBox').classList.toggle('hidden', !['opening_question', 'exit_ticket', 'true_false'].includes(v)); $('#ansBox label').textContent = v === 'true_false' ? 'الإجابة الصحيحة: اكتب «صواب» أو «خطأ» (لا تُرسل قبل الكشف)' : 'الإجابة النموذجية (تظهر عند الكشف فقط)'; }
+new MutationObserver(() => { if ($('#a_type') && !$('#a_type').dataset.init) { $('#a_type').dataset.init = 1; typeFields(); } }).observe(document.body, {childList:true, subtree:true});
+
+document.addEventListener('submit', async e => {
+  if (e.target.id === 'actForm') { e.preventDefault(); await sendActivity(new FormData(e.target), e.target); }
+  if (e.target.id === 'annForm') { e.preventDefault(); const f = new FormData(e.target); const text = String(f.get('text') || '').trim(); if (!text) return toast('اكتب نص الإعلان.', true); const until = Date.now() + Math.max(1, Number(f.get('min')) || 15) * 60000; for (const c of f.getAll('cls')) { try { await screenMerge(c, {ann:{text, until, at:Date.now()}}); } catch (x) { return fail(x); } } audit('بث إعلان', f.getAll('cls').join(','), text); toast('بُثّ الإعلان.'); }
+  if (e.target.id === 'attForm') { e.preventDefault(); await saveAttendance(); }
+  if (e.target.id === 'behForm') { e.preventDefault(); await saveBehavior(new FormData(e.target)); }
+  if (e.target.id === 'impForm') { e.preventDefault(); await importStudents(new FormData(e.target)); }
+  if (e.target.id === 'staffForm') { e.preventDefault(); await saveStaff(new FormData(e.target)); }
+  if (e.target.id === 'setForm') { e.preventDefault(); await saveSettings(new FormData(e.target)); }
+  if (e.target.id === 'updForm') { e.preventDefault(); await updateBehavior(new FormData(e.target)); }
+  if (['actForm','annForm','behForm','impForm','setForm'].includes(e.target.id)) clean();
+});
+async function screenMerge(cls, patch) {
+  const ref = S.db.doc('screens/' + cls); const s = await ref.get();
+  const cur = s.exists ? {...s.data()} : {}; Object.assign(cur, patch, {updatedAt:Date.now()});
+  Object.keys(cur).forEach(k => cur[k] === undefined && delete cur[k]);
+  await ref.set(cur);
+}
+async function sendActivity(f, form) {
+  const type = f.get('type'); const title = String(f.get('title') || '').trim(); const body = String(f.get('body') || '').trim();
+  const targets = f.getAll('cls'); if (!targets.length) return toast('اختر فصلًا واحدًا على الأقل.', true);
+  if (!title) return toast('اكتب عنوان النشاط.', true);
+  let options = [], correct = null, answer = String(f.get('ans') || '').trim();
+  if (type === 'mcq') { options = String(f.get('opts') || '').split('\n').map(x => x.trim()).filter(Boolean); if (options.length < 2 || options.length > 6) return toast('الاختيار من متعدد يحتاج من 2 إلى 6 خيارات.', true); correct = Number(f.get('cor')) - 1; if (!(correct >= 0 && correct < options.length)) return toast('حدد رقم الإجابة الصحيحة.', true); }
+  if (type === 'true_false') { options = ['صواب', 'خطأ']; correct = answer === 'خطأ' ? 1 : answer === 'صواب' ? 0 : null; if (correct === null) return toast('اكتب الإجابة الصحيحة: صواب أو خطأ.', true); answer = ''; }
+  const dur = Math.round(Math.max(0, Math.min(90, Number(f.get('dur')) || 0)) * 60);
+  const id = uid(); const auto = f.get('autostart') === 'on' || type === 'message';
+  const hasKey = correct !== null || !!answer;
+  try {
+    await S.db.doc('activities/' + id).set({type, title, body, options, duration:dur, at:Date.now(), by:S.me, targets});
+    if (hasKey) await S.db.doc('keys/' + id).set({correct, answer});
+    for (const c of targets) {
+      const act = {id, type, title, body, options, duration:dur, status:auto ? 'started' : 'sent', sentAt:Date.now(), hasKey, revealed:false, correct:null, answer:null};
+      if (auto && dur) act.endsAt = Date.now() + dur * 1000; else act.remaining = dur;
+      await screenMerge(c, {act});
+      await S.db.doc(`log/${id}_${c}`).set({act:id, cls:c, title, type, at:Date.now(), sent:Date.now(), started:auto ? Date.now() : null, done:null, by:S.me});
+    }
+    audit('إرسال نشاط', targets.join(','), title);
+    toast('أُرسل النشاط إلى ' + targets.map(className).join('، ')); form.reset(); typeFields();
+  } catch (x) { fail(x); }
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-ctl]'); if (!b) return;
+  b.disabled = true; try { await control(b.dataset.cls, b.dataset.ctl); } catch (x) { fail(x); } b.disabled = false;
+});
+async function control(cls, op) {
+  const sc = S.screens[cls] || {}; const a = sc.act ? {...sc.act} : null;
+  if (op === 'clear') { await screenMerge(cls, {act:null}); audit('مسح الشاشة', cls); return; }
+  if (!a) return;
+  const now = Date.now(); const logRef = S.db.doc(`log/${a.id}_${cls}`);
+  if (op === 'start') { const rem = a.remaining ?? a.duration; a.status = 'started'; if (rem) a.endsAt = now + rem * 1000; delete a.remaining; }
+  if (op === 'pause') { a.remaining = a.endsAt ? Math.max(0, Math.round((a.endsAt - now) / 1000)) : 0; delete a.endsAt; a.status = 'paused'; }
+  if (op === 'extend') { a.endsAt = Math.max(a.endsAt || now, now) + 60000; }
+  if (op === 'end') { a.status = 'completed'; delete a.endsAt; a.remaining = 0; }
+  if (op === 'restart') { a.status = 'sent'; a.remaining = a.duration; delete a.endsAt; a.revealed = false; a.correct = null; a.answer = null; }
+  if (op === 'reveal') { if (S.level !== 'admin') return; const k = await S.db.doc('keys/' + a.id).get(); if (!k.exists) return toast('لا توجد إجابة محفوظة.', true); a.correct = k.data().correct ?? null; a.answer = k.data().answer || null; a.revealed = true; }
+  await screenMerge(cls, {act:a});
+  try { const l = await logRef.get(); if (l.exists) { const d = {...l.data()}; if (op === 'start' && !d.started) d.started = now; if (op === 'end') d.done = now; await logRef.set(d); } } catch (x) {}
+  audit('تحكم بالشاشة: ' + op, cls, a.title);
+}
+document.addEventListener('click', e => { const r = e.target.closest('[data-reuse]'); if (!r) return; const a = S.activities[r.dataset.reuse]; if (!a) return; $('#a_type').value = a.type; typeFields(); $('#a_title').value = a.title || ''; $('#a_body').value = a.body || ''; $('#a_dur').value = (a.duration || 0) / 60; if (a.type === 'mcq') $('#a_opts').value = (a.options || []).join('\n'); $('#a_title').focus(); toast('نُسخ النشاط إلى النموذج. أدخل الإجابة الصحيحة ثم أرسل.'); });
+$('body').addEventListener('click', async e => { if (e.target.id !== 'annClear') return; const f = new FormData($('#annForm')); for (const c of f.getAll('cls')) { try { await screenMerge(c, {ann:null}); } catch (x) { return fail(x); } } toast('أُزيل الإعلان.'); });
+
+/* ----- الحضور والسلوك (مشترك بين المشرف والمعلم) ----- */
+function classStudents(cls) { return Object.entries(S.students).filter(([, s]) => s.cls === cls && s.active !== false).sort((a, b) => (a[1].roll || 999) - (b[1].roll || 999) || String(a[1].name).localeCompare(b[1].name, 'ar')); }
+const viewed = {};
+function logView(cls) { if (viewed[cls]) return; viewed[cls] = 1; audit('اطلاع على قائمة طلاب', cls); }
+function pickers() {
+  const mine = myClasses(); if (!S.selCls || !mine.includes(S.selCls)) S.selCls = mine[0];
+  const t = bh(); if (!S.selDate) S.selDate = t.date; if (!S.selP) { const p = periodAt(t.hm); S.selP = p ? p.p : (periods()[0] || {}).p || 1; }
+  return `<div class="row card"><div><label for="pk_c">الفصل</label><select id="pk_c">${mine.map(c => `<option value="${esc(c)}" ${c === S.selCls ? 'selected' : ''}>${esc(className(c))}</option>`).join('')}</select></div>
+  <div><label for="pk_d">التاريخ</label><input id="pk_d" type="date" value="${esc(S.selDate)}"></div>
+  <div><label for="pk_p">الحصة</label><select id="pk_p">${periods().map(p => `<option value="${p.p}" ${String(p.p) === String(S.selP) ? 'selected' : ''}>الحصة ${p.p} (${p.start})</option>`).join('')}</select></div></div>`;
+}
+document.addEventListener('change', e => {
+  if (e.target.id === 'pk_c') { S.selCls = e.target.value; S.draft = null; rerender(); }
+  if (e.target.id === 'pk_d') { S.selDate = e.target.value; S.draft = null; loadAttDay(); rerender(); }
+  if (e.target.id === 'pk_p') { S.selP = e.target.value; S.draft = null; rerender(); }
+  if (e.target.id === 'bf_status') { S.bfStatus = e.target.value; rerender(); }
+});
+let attOther = {};
+async function loadAttDay() { if (S.selDate === bh().date) return; try { const q = await S.db.collection('att').where('date', '==', S.selDate).get(); attOther = {}; q.docs.forEach(d => attOther[d.id] = d.data()); rerender(); } catch (e) {} }
+const attKey = () => `${S.selDate}_${S.selCls}_${S.selP}`;
+function attView() {
+  const list = classStudents(S.selCls); if (list.length) logView(S.selCls);
+  const doc = (S.selDate === bh().date ? S.att : attOther)[attKey()];
+  if (!S.draft) S.draft = {...((doc && doc.marks) || {})};
+  const sl = slot(S.selCls, new Date(S.selDate + 'T12:00:00Z').getUTCDay(), S.selP);
+  return `${pickers()}<div class="section-title"><h2>الحضور: ${esc(className(S.selCls))}، الحصة ${esc(S.selP)}</h2><span class="muted small">${esc(slotText(sl))}${sl.length ? ' · ' + esc(slotTeach(sl)) : ''}${doc ? ' · آخر حفظ ' + stamp(doc.at) + ' بواسطة ' + esc(who(doc.by)) : ' · لم يُحفظ بعد'}</span></div>
+  ${list.length ? `<form id="attForm" class="card"><div class="row" style="margin-bottom:8px"><button type="button" class="btn sm ghost" id="allPresent">الكل حاضر</button></div>${list.map(([id, s]) => `<div class="att-row"><span class="muted small">${esc(s.roll || '')}</span><span class="nm">${esc(s.name)}</span><div class="seg" data-st="${esc(id)}">${Object.entries(ATT).map(([k, v]) => `<button type="button" data-v="${k}" class="${S.draft[id] === k ? 'on' : ''}">${v}</button>`).join('')}</div></div>`).join('')}<div class="row" style="margin-top:12px"><button class="btn" type="submit">حفظ الحضور وإبلاغ المعني</button></div></form>` : '<div class="note">لا توجد قائمة طلاب لهذا الفصل. يستوردها المشرف من «إدارة البيانات».</div>'}`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('.seg button'); if (b && S.draft) { const id = b.parentElement.dataset.st; S.draft[id] = b.dataset.v; b.parentElement.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); return; }
+  if (e.target.id === 'allPresent' && S.draft) { classStudents(S.selCls).forEach(([id]) => { if (!S.draft[id]) S.draft[id] = 'present'; }); document.querySelectorAll('.seg').forEach(s => s.querySelectorAll('button').forEach(x => x.classList.toggle('on', S.draft[s.dataset.st] === x.dataset.v))); }
+});
+async function saveAttendance() {
+  const marks = {...S.draft}; const cls = S.selCls;
+  if (!Object.keys(marks).length) return toast('لم تحدد أي حالة.', true);
+  const key = attKey(); const ref = S.db.doc('att/' + key);
+  try {
+    const prev = await ref.get(); const old = prev.exists ? prev.data().marks || {} : {};
+    await ref.set({date:S.selDate, cls, period:Number(S.selP), marks, by:S.me, at:Date.now()});
+    const changed = Object.keys(marks).filter(k => marks[k] !== old[k]);
+    const cnt = v => Object.values(marks).filter(x => x === v).length;
+    const body = `حاضر ${cnt('present')} · غائب ${cnt('absent')} · متأخر ${cnt('late')} · مستأذن ${cnt('excused')}`;
+    const title = `${prev.exists ? 'تحديث' : 'رصد'} الحضور: ${className(cls)}، الحصة ${S.selP} (${S.selDate})`;
+    if (changed.length) {
+      if (S.level === 'admin') for (const t of teachersOf(cls)) await notify(t, 'attendance', cls, title, body, key);
+      else await notify('admin', 'attendance', cls, title, body + ' · بواسطة ' + who(S.me), key);
+    }
+    audit('حفظ الحضور', key, body); toast('حُفظ الحضور' + (changed.length ? ' وأُبلغ المعني.' : '.'));
+  } catch (x) { fail(x); }
+}
+function behForm() {
+  const list = classStudents(S.selCls);
+  const groups = Object.entries(KIND).map(([k, l]) => `<optgroup label="${l}">${cats().filter(c => c.kind === k).map(c => `<option value="${esc(c.id)}">${esc(c.label)}</option>`).join('')}</optgroup>`).join('');
+  return `<div class="section-title"><h2>رصد سلوك</h2></div>${list.length ? `<form id="behForm" class="card"><div class="row"><div><label for="bf_s">الطالب</label><select id="bf_s" name="student" required><option value="">اختر</option>${list.map(([id, s]) => `<option value="${esc(id)}">${esc(s.name)}</option>`).join('')}</select></div>
+  <div><label for="bf_c">الفئة</label><select id="bf_c" name="cat" required>${groups}</select></div><div><label for="bf_p">الأولوية</label><select id="bf_p" name="priority"><option value="normal">عادية</option><option value="high">مرتفعة</option></select></div></div>
+  <div style="margin-top:10px"><label for="bf_d">الوصف</label><textarea id="bf_d" name="desc" maxlength="1000" required></textarea></div>
+  <div style="margin-top:10px"><label for="bf_a">الإجراء المتخذ</label><input id="bf_a" name="action" maxlength="300"></div>
+  <div class="row" style="margin-top:12px"><button class="btn" type="submit">حفظ وإبلاغ المعني</button></div></form>` : '<div class="note">لا توجد قائمة طلاب لهذا الفصل.</div>'}`;
+}
+async function saveBehavior(f) {
+  const cat = cats().find(c => c.id === f.get('cat')); const st = f.get('student'); const desc = String(f.get('desc') || '').trim();
+  if (!cat || !st || !desc) return toast('أكمل الطالب والفئة والوصف.', true);
+  const id = uid(); const now = Date.now();
+  const rec = {date:S.selDate, period:Number(S.selP), cls:S.selCls, student:st, cat:cat.id, catLabel:cat.label, kind:cat.kind, priority:cat.kind === 'urgent' ? 'urgent' : f.get('priority'), status:'new', desc, action:String(f.get('action') || '').trim(), by:S.me, at:now, upd:now, hist:[{at:now, by:S.me, to:'new', note:'رصد'}]};
+  try {
+    await S.db.doc('beh/' + id).set(rec);
+    const title = `سلوك ${KIND[cat.kind]}: ${cat.label} · ${className(S.selCls)}`;
+    if (S.level === 'admin') for (const t of teachersOf(S.selCls)) await notify(t, 'behavior', S.selCls, title, desc.slice(0, 140), id);
+    else await notify('admin', 'behavior', S.selCls, title, desc.slice(0, 140) + ' · بواسطة ' + who(S.me), id);
+    audit('رصد سلوك', id, cat.label); toast('حُفظ الرصد وأُبلغ المعني.'); $('#behForm').reset();
+  } catch (x) { fail(x); }
+}
+function behList(filterCls) {
+  const st = S.bfStatus || 'open';
+  let rows = Object.entries(S.beh).filter(([, b]) => filterCls.includes(b.cls));
+  if (st === 'open') rows = rows.filter(([, b]) => OPEN.includes(b.status)); else if (st !== 'all') rows = rows.filter(([, b]) => b.status === st);
+  return `<div class="section-title"><h2>سجل السلوك</h2><div style="min-width:200px"><select id="bf_status" aria-label="تصفية الحالة"><option value="open" ${st === 'open' ? 'selected' : ''}>المفتوحة</option><option value="all" ${st === 'all' ? 'selected' : ''}>الكل (45 يومًا)</option>${Object.entries(ST).map(([k, v]) => `<option value="${k}" ${st === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div></div>
+  <div class="scroll"><table class="stack"><thead><tr><th>التاريخ</th><th>الفصل</th><th>الطالب</th><th>الفئة</th><th>الحالة</th><th>الراصد</th><th></th></tr></thead><tbody>${rows.map(([id, b]) => `<tr><td>${esc(b.date)} · ح${esc(b.period)}</td><td>${esc(className(b.cls))}</td><td>${esc((S.students[b.student] || {}).name || '—')}</td><td><span class="pill ${esc(b.kind)}">${esc(b.catLabel)}</span></td><td>${esc(ST[b.status] || b.status)}</td><td>${esc(who(b.by))}</td><td><button class="btn sm ghost" data-beh="${esc(id)}">فتح</button></td></tr>`).join('') || '<tr><td colspan="7" class="muted">لا سجلات.</td></tr>'}</tbody></table></div>`;
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-beh]'); if (!b) return; const id = b.dataset.beh; const r = S.beh[id]; if (!r) return;
+  audit('اطلاع على سجل سلوك', id);
+  let snote = ''; if (S.level === 'admin') { try { const s = await S.db.doc('snotes/' + id).get(); snote = s.exists ? s.data().note || '' : ''; } catch (x) {} }
+  const isAdmin = S.level === 'admin';
+  const statuses = isAdmin ? Object.keys(ST) : (r.status === 'needs_clarification' ? ['needs_clarification'] : [r.status]);
+  $('#dlgIn').innerHTML = `<h2>${esc(r.catLabel)} <span class="pill ${esc(r.kind)}">${esc(KIND[r.kind])}</span></h2><p class="muted small">${esc((S.students[r.student] || {}).name || '')} · ${esc(className(r.cls))} · ${esc(r.date)} الحصة ${esc(r.period)} · رصده ${esc(who(r.by))}</p>
+  <p>${esc(r.desc)}</p>${r.action ? `<p class="small"><b>الإجراء:</b> ${esc(r.action)}</p>` : ''}
+  <div class="small muted">${(r.hist || []).map(h => `<div>${stamp(h.at)} · ${esc(who(h.by))} · ${esc(ST[h.to] || h.to)}${h.note ? ' · ' + esc(h.note) : ''}</div>`).join('')}</div>
+  <form id="updForm" style="margin-top:12px"><input type="hidden" name="id" value="${esc(id)}">
+  ${isAdmin ? `<div class="row"><div><label for="u_s">الحالة</label><select id="u_s" name="status">${statuses.map(k => `<option value="${k}" ${k === r.status ? 'selected' : ''}>${ST[k]}</option>`).join('')}</select></div></div>` : `<input type="hidden" name="status" value="${esc(r.status)}">`}
+  <div style="margin-top:8px"><label for="u_n">${isAdmin ? 'ملاحظة أو سؤال استيضاح للمعلم' : 'ردك أو مستجد على الحالة'}</label><textarea id="u_n" name="note" maxlength="600"></textarea></div>
+  ${isAdmin ? `<div style="margin-top:8px"><label for="u_p">ملاحظة خاصة بالمشرف (لا يراها المعلم)</label><textarea id="u_p" name="snote" maxlength="1000">${esc(snote)}</textarea></div>` : ''}
+  <div class="row" style="margin-top:12px"><button class="btn" type="submit">حفظ</button><button class="btn ghost" type="button" id="dlgClose">إغلاق</button></div></form>`;
+  $('#dlg').showModal();
+});
+document.addEventListener('click', e => { if (e.target.id === 'dlgClose') $('#dlg').close(); });
+async function updateBehavior(f) {
+  const id = f.get('id'); const ref = S.db.doc('beh/' + id); const note = String(f.get('note') || '').trim();
+  try {
+    const s = await ref.get(); if (!s.exists) return; const r = {...s.data()}; const to = f.get('status') || r.status;
+    if (to === r.status && !note && S.level !== 'admin') return toast('اكتب المستجد أولًا.', true);
+    r.hist = [...(r.hist || []), {at:Date.now(), by:S.me, to, note}]; r.status = to; r.upd = Date.now();
+    await ref.set(r);
+    if (S.level === 'admin') { const sn = String(f.get('snote') || ''); await S.db.doc('snotes/' + id).set({note:sn, at:Date.now()}); const tgt = new Set([r.by, ...teachersOf(r.cls)].filter(x => x && x !== S.me && S.staff[x])); for (const t of tgt) await notify(t, 'behavior_update', r.cls, `تحديث حالة سلوك: ${r.catLabel} · ${ST[to]}`, note, id); }
+    else await notify('admin', 'behavior_update', r.cls, `مستجد من المعلم: ${r.catLabel} · ${className(r.cls)}`, note + ' · ' + who(S.me), id);
+    audit('تحديث سجل سلوك', id, ST[to]); $('#dlg').close(); toast('حُفظ التحديث وأُبلغ المعني.');
+  } catch (x) { fail(x); }
+}
+function adminBeh() { return attView() + behForm() + behList(classes().map(c => c.id)); }
+
+/* ----- الوارد ----- */
+function inboxView(to) {
+  const rows = Object.entries(S.notif).filter(([, n]) => n.to === to).sort((a, b) => b[1].at - a[1].at);
+  const f = S.inFilter || '';
+  const shown = rows.filter(([, n]) => !f || n.cls === f);
+  return `<div class="section-title"><h2>الوارد</h2><div class="row" style="min-width:300px"><select id="in_f" aria-label="تصفية بالفصل"><option value="">كل الفصول</option>${classes().map(c => `<option value="${esc(c.id)}" ${f === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select><button class="btn sm ghost" id="readAll">تعليم الكل كمقروء</button></div></div>
+  <div class="card" style="padding:0">${shown.map(([id, n]) => `<div class="notif ${n.read ? '' : 'unread'}"><div class="b"><b>${esc(n.title)}</b><div class="small">${esc(n.body)}</div><div class="small muted">${stamp(n.at)} · ${esc(className(n.cls))}</div></div>${n.type.startsWith('behavior') && S.beh[n.ref] ? `<button class="btn sm ghost" data-beh="${esc(n.ref)}">فتح</button>` : ''}${n.read ? '' : `<button class="btn sm" data-read="${esc(id)}">مقروء</button>`}</div>`).join('') || '<p class="muted" style="padding:14px">لا إشعارات.</p>'}</div>`;
+}
+document.addEventListener('change', e => { if (e.target.id === 'in_f') { S.inFilter = e.target.value; rerender(); } });
+document.addEventListener('click', async e => {
+  const r = e.target.closest('[data-read]');
+  const ids = r ? [r.dataset.read] : e.target.id === 'readAll' ? Object.entries(S.notif).filter(([, n]) => !n.read && n.to === (S.mode === 'admin' ? 'admin' : S.me)).map(([id]) => id) : null;
+  if (!ids) return;
+  for (const id of ids) { try { await S.db.doc('notif/' + id).update({read:true}); } catch (x) { return fail(x); } }
+});
+
+/* ----- إدارة البيانات ----- */
+function adminData() {
+  const reqs = Object.entries(S.joinreq).filter(([id]) => !S.staff[id]);
+  const teachers = (cfg().teachers || []);
+  const staffRows = Object.entries(S.staff).map(([id, s]) => `<tr><td>${esc(s.teacher || '')}</td><td>${esc(S.names[id] || '')}</td><td>${esc((s.classes || []).map(className).join('، '))}</td><td>${s.active === false ? 'معطل' : 'نشط'}</td><td><button class="btn sm ghost" data-staff="${esc(id)}">تعديل</button></td></tr>`).join('');
+  const stCount = classes().map(c => `${esc(c.name)}: ${classStudents(c.id).length}`).join(' · ');
+  return `<div class="section-title"><h2>طلبات ربط المعلمين</h2></div>
+  <div class="note small">يفتح المعلم رابط التطبيق بحسابه (بعد مشاركته معه بصلاحية «مساهم» Contributor)، فيظهر طلبه هنا. اربطه باسمه وفصوله ليرى بياناتها.</div>
+  <div class="card">${reqs.map(([id, r]) => `<div class="notif"><div class="b"><b>${esc(S.names[id] || 'مستخدم')}</b><div class="small muted">${stamp(r.at)}</div></div><button class="btn sm" data-staff="${esc(id)}">ربط</button></div>`).join('') || '<p class="muted">لا طلبات جديدة.</p>'}</div>
+  <div class="section-title"><h2>المعلمون وصلاحياتهم</h2></div>
+  <div class="scroll"><table class="stack"><thead><tr><th>المعلم</th><th>الحساب</th><th>الفصول</th><th>الحالة</th><th></th></tr></thead><tbody>${staffRows || '<tr><td colspan="5" class="muted">لا معلمين مرتبطين بعد.</td></tr>'}</tbody></table></div>
+  <div class="section-title"><h2>استيراد الطلاب</h2><span class="muted small">${stCount}</span></div>
+  <form class="card" id="impForm"><div class="note small">انسخ من ملف Excel الأعمدة: م، الصف، الشعبة، الاسم (أو م، الشعبة، الاسم) والصقها هنا. يُتجاهل المكرر (الاسم نفسه في الفصل نفسه). تنتقل الأسماء من جهازك إلى قاعدة بيانات التطبيق مباشرة، ولا يُرسل أي منها إلى خدمة ذكاء اصطناعي.</div>
+  <label for="imp_t">البيانات الملصقة</label><textarea id="imp_t" name="text" style="min-height:140px" placeholder="1&#9;11&#9;أ&#9;اسم الطالب"></textarea>
+  <div class="row" style="margin-top:10px"><div><label for="imp_c">إن لم يكن في البيانات عمود الشعبة، فاختر الفصل</label><select id="imp_c" name="cls"><option value="">من عمود الشعبة</option>${classes().map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}</select></div><button class="btn" type="submit">استيراد</button></div>
+  <div class="row" style="margin-top:10px"><button class="btn sm red" type="button" id="wipeStudents">حذف قوائم الطلاب كلها</button></div></form>
+  <div class="section-title"><h2>الإعدادات</h2></div>
+  <form class="card" id="setForm"><div class="row"><div><label for="s_app">اسم التطبيق</label><input id="s_app" name="appName" value="${esc(cfg().appName || '')}"></div><div><label for="s_sch">اسم المدرسة</label><input id="s_sch" name="school" value="${esc(cfg().school || '')}"></div></div>
+  <div style="margin-top:10px"><label for="s_idle">عنوان الشاشة بلا نشاط</label><input id="s_idle" name="idleTitle" value="${esc(cfg().idleTitle || '')}"></div>
+  <div style="margin-top:10px"><label for="s_msgs">الرسائل التحفيزية المتبدلة على الشاشات (سطر لكل رسالة)</label><textarea id="s_msgs" name="messages">${esc((cfg().messages || []).join('\n'))}</textarea></div>
+  <div style="margin-top:10px"><label for="s_per">أوقات الحصص (سطر لكل حصة: رقم بداية نهاية، مثل 1 07:10 08:00)</label><textarea id="s_per" name="periods">${esc(periods().map(p => `${p.p} ${p.start} ${p.end}`).join('\n'))}</textarea></div>
+  <div class="row" style="margin-top:12px"><button class="btn" type="submit">حفظ الإعدادات</button></div></form>
+  <div class="section-title"><h2>روابط الشاشات والتصدير</h2></div>
+  <div class="card"><p class="small">رابط كل شاشة هو رابط التطبيق نفسه مع إضافة: ${classes().map(c => `<code>#class-${esc(c.id)}</code> (${esc(c.name)})`).join('، ')}. الشاشة لا تقرأ إلا الإعدادات والجدول ومحتوى العرض، وقاعدة البيانات ترفض أي قراءة لبيانات الطلاب من حساب بصلاحية «عارض».</p>
+  <div class="row"><button class="btn sm ghost" id="csvAtt">نسخ حضور اليوم CSV</button><button class="btn sm ghost" id="csvBeh">نسخ سجل السلوك CSV</button><button class="btn sm ghost" id="showAudit">عرض سجل التدقيق اليوم</button></div><div id="auditBox"></div>
+  <p class="small muted">الإصدار ${VERSION}</p></div>
+  <div class="section-title"><h2>الجدول الدراسي المستورد</h2></div>${ttTable()}`;
+}
+function ttTable() {
+  const c = S.ttCls || (classes()[0] || {}).id; if (!c) return '';
+  return `<div class="card"><select id="tt_c" aria-label="الفصل">${classes().map(x => `<option value="${esc(x.id)}" ${x.id === c ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>
+  <div class="scroll" style="margin-top:10px"><table><thead><tr><th>اليوم</th>${periods().map(p => `<th>${p.p}</th>`).join('')}</tr></thead><tbody>${[0, 1, 2, 3, 4].map(d => `<tr><td>${DAYS[d]}</td>${periods().map(p => { const s = slot(c, d, p.p); return `<td class="small">${s.map(x => `<b>${esc(x.s)}</b><br>${esc(x.t)}`).join('<hr>')}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div></div>`;
+}
+document.addEventListener('change', e => { if (e.target.id === 'tt_c') { S.ttCls = e.target.value; rerender(); } });
+const SEC = {'أ':'11-a','ا':'11-a','ب':'11-b','ج':'11-c','د':'11-d'};
+async function importStudents(f) {
+  const lines = String(f.get('text') || '').split(/\r?\n/).map(l => l.split('\t').map(x => x.trim())).filter(r => r.some(Boolean));
+  const fixed = f.get('cls'); const out = []; const seen = new Set(Object.values(S.students).map(s => s.cls + '|' + s.name));
+  for (const r of lines) {
+    if (r.some(x => x === 'الاسم')) continue;
+    const name = r[r.length - 1]; if (!name || name.length < 4) continue;
+    let cls = fixed; if (!cls) { const sec = r.find((x, i) => i < r.length - 1 && SEC[x]); cls = SEC[sec]; }
+    if (!cls) continue;
+    const roll = Number(r[0]) || null; const k = cls + '|' + name; if (seen.has(k)) continue; seen.add(k);
+    out.push({cls, roll, name, active:true, at:Date.now(), src:'لصق من Excel'});
+  }
+  if (!out.length) return toast('لم يُعثر على صفوف صالحة جديدة.', true);
+  try { for (const s of out) await S.db.collection('students').doc(uid()).set(s); audit('استيراد طلاب', out.length + ' طالب'); toast(`استُورد ${out.length} طالبًا.`); $('#imp_t').value = ''; } catch (x) { fail(x); }
+}
+document.addEventListener('click', async e => {
+  if (e.target.id === 'wipeStudents') { const n = Object.keys(S.students).length; if (!n) return; $('#dlgIn').innerHTML = `<h2>حذف قوائم الطلاب</h2><p>سيُحذف ${n} طالبًا من قاعدة البيانات. سجلات الحضور والسلوك تبقى لكنها تفقد الأسماء.</p><div class="row"><button class="btn red" id="wipeYes">احذف</button><button class="btn ghost" id="dlgClose">إلغاء</button></div>`; $('#dlg').showModal(); }
+  if (e.target.id === 'wipeYes') { $('#dlg').close(); try { for (const id of Object.keys(S.students)) await S.db.doc('students/' + id).delete(); audit('حذف قوائم الطلاب'); toast('حُذفت القوائم.'); } catch (x) { fail(x); } }
+  if (e.target.id === 'csvAtt') { const rows = [['التاريخ', 'الفصل', 'الحصة', 'الطالب', 'الحالة']]; Object.values(S.att).forEach(a => Object.entries(a.marks || {}).forEach(([s, v]) => rows.push([a.date, className(a.cls), a.period, (S.students[s] || {}).name || s, ATT[v]]))); copyCsv(rows); }
+  if (e.target.id === 'csvBeh') { const rows = [['التاريخ', 'الحصة', 'الفصل', 'الطالب', 'الفئة', 'النوع', 'الحالة', 'الوصف']]; Object.values(S.beh).forEach(b => rows.push([b.date, b.period, className(b.cls), (S.students[b.student] || {}).name || '', b.catLabel, KIND[b.kind], ST[b.status], b.desc])); copyCsv(rows); }
+  if (e.target.id === 'showAudit') showAudit();
+});
+async function copyCsv(rows) { const t = rows.map(r => r.map(x => `"${String(x ?? '').replace(/"/g, '""')}"`).join(',')).join('\n'); audit('تصدير CSV', String(rows.length - 1)); try { await navigator.clipboard.writeText(t); toast('نُسخ. الصقه في Excel أو Google Sheets.'); } catch (x) { $('#dlgIn').innerHTML = `<h2>انسخ النص</h2><textarea style="min-height:240px">${esc(t)}</textarea><button class="btn ghost" id="dlgClose">إغلاق</button>`; $('#dlg').showModal(); } }
+async function showAudit() {
+  const day = bh().date; const ids = [...new Set([S.me, ...Object.keys(S.staff)])]; const all = [];
+  for (const id of ids) { try { const s = await S.db.doc(`audit/${id}/d/${day}`).get(); if (s.exists) (s.data().e || []).forEach(x => all.push({...x, by:id})); } catch (x) {} }
+  all.sort((a, b) => b.at - a.at);
+  $('#auditBox').innerHTML = `<div class="scroll" style="margin-top:10px"><table><thead><tr><th>الوقت</th><th>المستخدم</th><th>الإجراء</th><th>الهدف</th></tr></thead><tbody>${all.map(a => `<tr><td>${stamp(a.at)}</td><td>${esc(who(a.by))}</td><td>${esc(a.a)}</td><td class="small">${esc(a.t)} ${esc(a.x)}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">لا عمليات اليوم.</td></tr>'}</tbody></table></div>`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-staff]'); if (!b) return; const id = b.dataset.staff; const s = S.staff[id] || {};
+  const teachers = cfg().teachers || [];
+  $('#dlgIn').innerHTML = `<h2>ربط حساب معلم</h2><p class="muted small">الحساب: ${esc(S.names[id] || id)}</p><form id="staffForm"><input type="hidden" name="id" value="${esc(id)}">
+  <label for="sf_t">اسم المعلم (من قائمة المعلمين)</label><input id="sf_t" name="teacher" list="tlist" value="${esc(s.teacher || '')}" required><datalist id="tlist">${teachers.map(t => `<option value="${esc(t.n)}">${esc(t.d)}</option>`).join('')}</datalist>
+  <label style="margin-top:10px">الفصول المسندة</label><div class="checks">${classes().map(c => `<label><input type="checkbox" name="classes" value="${esc(c.id)}" ${(s.classes || []).includes(c.id) ? 'checked' : ''}> ${esc(c.name)}</label>`).join('')}</div>
+  <div class="checks" style="margin-top:10px"><label><input type="checkbox" name="active" ${s.active === false ? '' : 'checked'}> الحساب نشط</label></div>
+  <div class="row" style="margin-top:12px"><button class="btn" type="submit">حفظ</button><button class="btn ghost" type="button" id="dlgClose">إلغاء</button></div></form>`;
+  $('#dlg').showModal();
+});
+async function saveStaff(f) {
+  const id = f.get('id'); const d = {teacher:String(f.get('teacher') || '').trim(), classes:f.getAll('classes'), active:f.get('active') === 'on', at:Date.now(), by:S.me};
+  try { await S.db.doc('staff/' + id).set(d); audit('تعديل صلاحيات معلم', d.teacher, d.classes.join(',')); await notify(id, 'staff', '', 'حُدّثت صلاحياتك', 'الفصول: ' + (d.classes.map(className).join('، ') || 'لا شيء'), ''); $('#dlg').close(); toast('حُفظ.'); } catch (x) { fail(x); }
+}
+async function saveSettings(f) {
+  const ps = String(f.get('periods') || '').split('\n').map(l => l.trim().split(/\s+/)).filter(r => r.length === 3 && /^\d\d:\d\d$/.test(r[1]) && /^\d\d:\d\d$/.test(r[2])).map(r => ({p:Number(r[0]), start:r[1], end:r[2]}));
+  if (!ps.length) return toast('صيغة أوقات الحصص غير صحيحة.', true);
+  try { const ref = S.db.doc('config/main'); const cur = {...(await ref.get()).data()}; Object.assign(cur, {appName:f.get('appName'), school:f.get('school'), idleTitle:f.get('idleTitle'), messages:String(f.get('messages') || '').split('\n').map(x => x.trim()).filter(Boolean), periods:ps, upd:Date.now()}); await ref.set(cur); audit('تعديل الإعدادات'); toast('حُفظت الإعدادات.'); } catch (x) { fail(x); }
+}
+
+/* ================= واجهة المعلم ================= */
+function startTeacher() {
+  if (S.mode !== 'teacher') { S.mode = 'teacher'; S.tab = 'today'; S.draft = null; }
+  if (!S.cfg) return gate('لم يهيئ المشرف النظام بعد.');
+  subCommon(); subStaffData();
+  if (S.level !== 'admin' && S.me) sub('myreq', S.db.doc('joinreq/' + S.me), s => { S.myReq = s.exists; rerender(); });
+  rerender();
+}
+function renderTeacher() {
+  if (busy()) return;
+  if (S.level !== 'admin' && (!S.staffMine || S.staffMine.active === false)) {
+    return gate(S.staffMine ? 'حسابك معطل. راجع المشرف.' : (S.myReq ? 'أُرسل طلب ربط حسابك إلى المشرف. ستظهر فصولك هنا فور اعتماده.' : 'حسابك غير مرتبط بعد بفصول. اطلب الربط من المشرف.'), S.staffMine || S.myReq ? '' : `<button class="btn" id="reqJoin">إرسال طلب ربط</button>`);
+  }
+  const unread = Object.values(S.notif).filter(n => n.to === S.me && !n.read).length;
+  shell('واجهة المعلم', (S.staffMine ? S.staffMine.teacher : 'المشرف') + ' · ' + myClasses().map(className).join('، '), [['today', 'حصصي اليوم'], ['att', 'الحضور والسلوك'], ['inbox', 'إشعاراتي', unread || ''], ...(S.level === 'admin' ? [['back', 'لوحة المشرف']] : [])]);
+  if (S.tab === 'back') { location.hash = 'admin'; S.mode = ''; return; }
+  const m = $('#main');
+  m.innerHTML = S.tab === 'today' ? teacherToday() : S.tab === 'att' ? attView() + behForm() + behList(myClasses()) : inboxView(S.me);
+}
+document.addEventListener('click', async e => { if (e.target.id !== 'reqJoin') return; try { await S.db.doc('joinreq/' + S.me).set({at:Date.now()}); toast('أُرسل الطلب.'); } catch (x) { fail(x); } });
+function teacherToday() {
+  const t = bh(); const name = S.staffMine ? S.staffMine.teacher : '';
+  const rows = myClasses().map(c => {
+    const sc = S.screens[c] || {}; const a = sc.act;
+    const list = periods().map(p => { const s = slot(c, t.dow, p.p); const mine = !name || s.some(x => x.t.replace('د. ', '') === name.replace('د. ', '')); return `<tr ${mine && name ? 'style="background:#eef2fb"' : ''}><td>${p.p}</td><td>${p.start}–${p.end}</td><td>${esc(slotText(s))}</td><td>${esc(slotTeach(s))}</td></tr>`; }).join('');
+    const todayAtt = Object.values(S.att).filter(x => x.cls === c).sort((x, y) => y.period - x.period)[0];
+    const open = Object.values(S.beh).filter(b => b.cls === c && OPEN.includes(b.status)).length;
+    return `<div class="card"><div class="cls-card"><div class="head"><h3>${esc(className(c))}</h3><span class="small">${open} حالة مفتوحة</span></div></div>
+    <div class="kv"><span>نشاط الشاشة</span><span>${a ? esc(TYPES[a.type]) + ' · ' + esc(a.title) + ' · ' + actStatus(a) : 'لا يوجد'}</span></div>
+    ${a && a.status !== 'completed' ? `<div class="row" style="margin:8px 0">${a.status !== 'started' ? `<button class="btn sm" data-ctl="start" data-cls="${esc(c)}">تأكيد بدء النشاط</button>` : ''}<button class="btn sm ghost" data-ctl="end" data-cls="${esc(c)}">إنهاء النشاط</button></div>` : ''}
+    <div class="kv"><span>آخر رصد حضور اليوم</span><span>${todayAtt ? 'الحصة ' + todayAtt.period + ' · غائب ' + Object.values(todayAtt.marks || {}).filter(v => v === 'absent').length : '—'}</span></div>
+    <div class="scroll" style="margin-top:8px"><table><thead><tr><th>ح</th><th>الوقت</th><th>المادة</th><th>المعلم</th></tr></thead><tbody>${t.dow <= 4 ? list : '<tr><td colspan="4" class="muted">لا دراسة اليوم.</td></tr>'}</tbody></table></div></div>`;
+  }).join('');
+  return `<div class="section-title"><h2>${dateText(Date.now())}</h2></div>${S.level === 'admin' ? '<div class="note small">أنت تعرض واجهة المعلم بصلاحية المشرف.</div>' : ''}<div class="grid">${rows || '<p class="muted">لا فصول مسندة.</p>'}</div>`;
+}
+
+/* ================= شاشة الفصل ================= */
+let scrCls = null, choice = {}, lastAck = '';
+function startScreen(cls) {
+  S.mode = 'screen'; scrCls = cls; document.body.className = 'screen';
+  if (!$('#scr')) $('#app').innerHTML = `<div id="scr"><div class="bar"><img src="${LOGO}" alt="شعار المدرسة"><div><div class="cls" id="sc_cls"></div><div class="sch" id="sc_sch"></div></div><div class="clk"><b id="sc_clk"></b><span id="sc_date"></span></div></div><div id="sc_ann"></div><div class="stage" id="sc_stage"></div><div class="foot"><span id="sc_per"></span><span class="msg" id="sc_msg"></span></div><div class="conn hidden" id="sc_conn">انقطع الاتصال، جارٍ إعادة المحاولة…</div><button class="btn ghost sm fs" id="fsBtn">ملء الشاشة</button></div>`;
+  sub('tt-' + cls, S.db.doc('timetable/' + cls), s => { S.tt[cls] = s.exists ? s.data() : {}; rerender(); });
+  sub('scr-' + cls, S.db.doc('screens/' + cls), s => { S.screens[cls] = s.exists ? s.data() : {}; $('#sc_conn') && $('#sc_conn').classList.toggle('hidden', !s.metadata.fromCache || navigator.onLine); rerender(); presence(); }, );
+  renderScreen(); presence();
+}
+function presence() { if (!S.room || S.mode !== 'screen' || !scrCls) return; const a = (S.screens[scrCls] || {}).act; const ack = a ? a.id : ''; try { S.room.presence({screen:scrCls, ack, at:Date.now()}); lastAck = ack; } catch (e) {} }
+window.addEventListener('online', () => { const c = $('#sc_conn'); if (c) c.classList.add('hidden'); });
+window.addEventListener('offline', () => { const c = $('#sc_conn'); if (c) c.classList.remove('hidden'); });
+let scrKey = '';
+function renderScreen() {
+  if (!$('#scr')) return;
+  const c = scrCls; const t = bh(); const p = periodAt(t.hm); const nx = nextPeriod(t.hm);
+  $('#sc_cls').textContent = className(c); $('#sc_sch').textContent = cfg().school || 'مدارس الإيمان – قسم البنين';
+  const sc = S.screens[c] || {}; const a = sc.act;
+  $('#sc_ann').innerHTML = sc.ann && sc.ann.until > Date.now() ? `<div class="ann">${esc(sc.ann.text)}</div>` : '';
+  const sl = p ? slot(c, t.dow, p.p) : [];
+  $('#sc_per').textContent = p ? `الحصة ${p.p} · ${slotText(sl)} · حتى ${p.end}` : '';
+  const msgs = cfg().messages || []; $('#sc_msg').textContent = msgs.length ? msgs[Math.floor(Date.now() / 20000) % msgs.length] : '';
+  const key = JSON.stringify([a, p && p.p, nx && nx.p, choice[a && a.id], classes().length, S.tt[c] ? 1 : 0]);
+  if (key === scrKey) return tickScreen(); scrKey = key;
+  let h = '';
+  if (!classes().find(x => x.id === c)) h = '<div class="title">رابط شاشة غير صحيح</div>';
+  else if (!a || a.status === 'completed' && Date.now() - (sc.updatedAt || 0) > 5 * 60000) {
+    h = p ? `<div class="now">الحصة ${p.p}</div><div class="subj">${esc(slotText(sl) || cfg().idleTitle || '')}</div>` : `<div class="subj" style="font-size:7vh">${esc(cfg().idleTitle || 'بانتظار نشاط الحصة')}</div>`;
+    if (nx) h += `<div class="next">التالية: الحصة ${nx.p} · ${esc(slotText(slot(c, t.dow, nx.p)))} · ${nx.start}</div>`;
+  } else if (a.type === 'message') {
+    h = `<div class="type">${esc(TYPES.message)}</div><div class="motiv">${esc(a.title)}</div>${a.body ? `<div class="body">${esc(a.body)}</div>` : ''}`;
+  } else {
+    h = `<div class="type">${esc(TYPES[a.type] || '')}</div>${a.title ? `<div class="title">${esc(a.title)}</div>` : ''}${a.body ? `<div class="body">${esc(a.body)}</div>` : ''}`;
+    if ((a.type === 'mcq' || a.type === 'true_false') && a.status !== 'sent') {
+      const ch = choice[a.id];
+      h += `<div class="opts">${(a.options || []).map((o, i) => { let k = 'opt'; if (a.revealed && a.correct !== null) { if (i === a.correct) k += ' right'; else if (i === ch) k += ' wrong'; } else if (i === ch) k += ' chosen'; return `<button class="${k}" data-pick="${i}">${esc(o)}</button>`; }).join('')}</div>`;
+      if (a.revealed && ch !== undefined) h += `<div class="body" style="margin-top:3vh;font-weight:800;color:${ch === a.correct ? 'var(--ok)' : 'var(--red)'}">${ch === a.correct ? 'إجابة صحيحة، أحسنتم' : 'لنراجع الإجابة معًا'}</div>`;
+    }
+    if (a.revealed && a.answer) h += `<div class="body" style="margin-top:3vh;color:var(--ok)"><b>الإجابة النموذجية:</b> ${esc(a.answer)}</div>`;
+    if (a.status === 'sent') h += `<div class="next" style="margin-top:4vh">بانتظار بدء النشاط</div>`;
+    if (a.status === 'paused') h += `<div class="next" style="margin-top:3vh">متوقف مؤقتًا</div>`;
+    if (a.status === 'completed') h += `<div class="next" style="margin-top:3vh">انتهى النشاط</div>`;
+    if (a.duration && a.status !== 'completed') h += `<div class="timer" id="sc_tm"></div>`;
+  }
+  $('#sc_stage').innerHTML = h; tickScreen();
+}
+function tickScreen() {
+  const tm = $('#sc_tm'); const a = (S.screens[scrCls] || {}).act; if (!tm || !a) return;
+  const left = a.status === 'started' && a.endsAt ? Math.max(0, Math.round((a.endsAt - Date.now()) / 1000)) : (a.remaining ?? a.duration ?? 0);
+  tm.textContent = mmss(left); tm.className = 'timer' + (left <= 10 ? ' low' : '');
+}
+setInterval(() => { if (S.mode !== 'screen') return; $('#sc_clk').textContent = clockText(Date.now()); $('#sc_date').textContent = dateText(Date.now()); renderScreen(); }, 1000);
+setInterval(() => presence(), 20000);
+document.addEventListener('click', e => {
+  const p = e.target.closest('[data-pick]'); if (p && S.mode === 'screen') { const a = (S.screens[scrCls] || {}).act; if (a && !a.revealed && a.status === 'started') { choice[a.id] = Number(p.dataset.pick); scrKey = ''; renderScreen(); } }
+  if (e.target.id === 'fsBtn') { try { document.documentElement.requestFullscreen().catch(() => {}); } catch (x) {} }
+});
+
+boot().catch(e => { console.error(e); gate('حدث خطأ أثناء التحميل. أعد فتح الرابط.'); });
+}
+</script>
+</body>
+</html>
