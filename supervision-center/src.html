@@ -111,7 +111,7 @@ body.screen{background:var(--navy);overflow:hidden}
 <script>
 {
 const LOGO = "%%LOGO%%";
-const VERSION = "1.2.0";
+const VERSION = "1.3.0";
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -270,6 +270,7 @@ function startAdmin() {
   sub('acts', S.db.collection('activities').orderBy('at', 'desc').limit(200), s => { S.activities = {}; s.docs.forEach(d => S.activities[d.id] = d.data()); rerender(); });
   sub('logs', S.db.collection('log').where('at', '>=', Date.now() - 7 * 864e5).orderBy('at', 'desc').limit(300), s => { S.logs = {}; s.docs.forEach(d => S.logs[d.id] = d.data()); rerender(); });
   sub('joinreq', S.db.collection('joinreq'), s => { S.joinreq = {}; s.docs.forEach(d => S.joinreq[d.id] = d.data()); names(Object.keys(S.joinreq)); rerender(); });
+  sub('prelink', S.db.collection('prelink'), s => { S.prelink = {}; s.docs.forEach(d => S.prelink[d.id] = d.data()); rerender(); });
   rerender();
 }
 function renderSetupNeeded() {
@@ -371,10 +372,11 @@ document.addEventListener('submit', async e => {
   if (e.target.id === 'attForm') { e.preventDefault(); await saveAttendance(); }
   if (e.target.id === 'behForm') { e.preventDefault(); await saveBehavior(new FormData(e.target)); }
   if (e.target.id === 'impForm') { e.preventDefault(); await importStudents(new FormData(e.target)); }
+  if (e.target.id === 'preForm') { e.preventDefault(); await savePrelink(new FormData(e.target)); }
   if (e.target.id === 'staffForm') { e.preventDefault(); await saveStaff(new FormData(e.target)); }
   if (e.target.id === 'setForm') { e.preventDefault(); await saveSettings(new FormData(e.target)); }
   if (e.target.id === 'updForm') { e.preventDefault(); await updateBehavior(new FormData(e.target)); }
-  if (['actForm','annForm','behForm','impForm','setForm'].includes(e.target.id)) clean();
+  if (['actForm','annForm','behForm','impForm','setForm','preForm'].includes(e.target.id)) clean();
 });
 async function screenMerge(cls, patch) {
   const ref = S.db.doc('screens/' + cls); const s = await ref.get();
@@ -564,6 +566,11 @@ function adminData() {
   <div class="card">${reqs.map(([id, r]) => `<div class="notif"><div class="b"><b>${esc(S.names[id] || 'مستخدم')}</b><div class="small muted">${stamp(r.at)}</div></div><button class="btn sm" data-staff="${esc(id)}">ربط</button></div>`).join('') || '<p class="muted">لا طلبات جديدة.</p>'}</div>
   <div class="section-title"><h2>المعلمون وصلاحياتهم</h2></div>
   <div class="scroll"><table class="stack"><thead><tr><th>الاسم</th><th>الحساب</th><th>الفصول</th><th>الدور والحالة</th><th></th></tr></thead><tbody>${staffRows || '<tr><td colspan="5" class="muted">لا معلمين مرتبطين بعد.</td></tr>'}</tbody></table></div>
+  <div class="section-title"><h2>الربط المسبق بالبريد</h2><span class="muted small">${Object.keys(S.prelink || {}).length} بانتظار أول دخول</span></div>
+  <form class="card" id="preForm"><div class="note small">سطر لكل معلم: البريد، الاسم كما في قائمة المعلمين، وأضف «مشرف» في آخر السطر لمن دوره مشرف. تُحدد فصول المعلم تلقائيًا من الجدول الدراسي. ادعُ كل بريد من زر المشاركة بصلاحية Editor، فيُربط تلقائيًا عند أول دخول.</div>
+  <label for="pre_t">القائمة</label><textarea id="pre_t" name="text" style="min-height:110px" placeholder="name@alimans.com، سعد بكر"></textarea>
+  <div class="row" style="margin-top:10px"><button class="btn" type="submit">حفظ الربط المسبق</button></div>
+  ${Object.keys(S.prelink || {}).length ? `<div class="scroll" style="margin-top:10px"><table class="stack"><thead><tr><th>البريد</th><th>الاسم</th><th>الدور</th><th>الفصول</th><th></th></tr></thead><tbody>${Object.entries(S.prelink).map(([em, p]) => `<tr><td dir="ltr">${esc(em)}</td><td>${esc(p.teacher || '')}</td><td>${p.role === 'supervisor' ? 'مشرف' : 'معلم'}</td><td>${esc((p.classes || []).map(className).join('، ') || '—')}</td><td><button class="btn sm ghost" type="button" data-predel="${esc(em)}">حذف</button></td></tr>`).join('')}</tbody></table></div>` : ''}</form>
   <div class="section-title"><h2>استيراد الطلاب</h2><span class="muted small">${stCount}</span></div>
   <form class="card" id="impForm"><div class="note small">انسخ من ملف Excel الأعمدة: م، الصف، الشعبة، الاسم (أو م، الشعبة، الاسم) والصقها هنا. يُتجاهل المكرر (الاسم نفسه في الفصل نفسه). تنتقل الأسماء من جهازك إلى قاعدة بيانات التطبيق مباشرة، ولا يُرسل أي منها إلى خدمة ذكاء اصطناعي.</div>
   <label for="imp_t">البيانات الملصقة</label><textarea id="imp_t" name="text" style="min-height:140px" placeholder="1&#9;11&#9;أ&#9;اسم الطالب"></textarea>
@@ -631,6 +638,24 @@ async function saveStaff(f) {
   const id = f.get('id'); const d = {teacher:String(f.get('teacher') || '').trim(), role:f.get('role') === 'supervisor' ? 'supervisor' : 'teacher', classes:f.getAll('classes'), active:f.get('active') === 'on', at:Date.now(), by:S.me};
   try { await S.db.doc('staff/' + id).set(d); audit('تعديل صلاحيات معلم', d.teacher, d.classes.join(',')); await notify(id, 'staff', '', 'حُدّثت صلاحياتك', 'الفصول: ' + (d.classes.map(className).join('، ') || 'لا شيء'), ''); $('#dlg').close(); toast('حُفظ.'); } catch (x) { fail(x); }
 }
+const normName = n => String(n || '').replace(/^\s*(د|أ|م)\.\s*/, '').replace(/\s+/g, ' ').trim();
+function ttClassesOf(name) { const n = normName(name); return classes().filter(c => Object.values((S.tt[c.id] || {}).days || {}).some(day => day && typeof day === 'object' && Object.values(day).some(per => Array.isArray(per) && per.some(x => x && normName(x.t) === n)))).map(c => c.id); }
+async function savePrelink(f) {
+  const known = new Set((cfg().teachers || []).map(t => normName(t.n)));
+  const ok = [], bad = [];
+  for (const line of String(f.get('text') || '').split('\n').map(l => l.trim()).filter(Boolean)) {
+    const parts = line.split(/[,،\t]/).map(x => x.trim()).filter(Boolean);
+    const em = (parts.find(x => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x)) || '').toLowerCase();
+    const rest = parts.filter(x => x.toLowerCase() !== em);
+    const sup = rest.some(x => x === 'مشرف'); const name = rest.find(x => x !== 'مشرف' && x !== 'معلم') || '';
+    if (!em || !name || !known.has(normName(name))) { bad.push(line); continue; }
+    ok.push([em, {teacher:normName(name), role:sup ? 'supervisor' : 'teacher', classes:sup ? [] : ttClassesOf(name), active:true, at:Date.now(), by:S.me}]);
+  }
+  try { for (const [em, d] of ok) await S.db.doc('prelink/' + em).set(d); } catch (x) { return fail(x); }
+  if (ok.length) audit('ربط مسبق بالبريد', String(ok.length));
+  toast(`حُفظ ${ok.length}.` + (bad.length ? ` رُفض ${bad.length} (بريد غير صحيح أو اسم غير موجود في قائمة المعلمين): ${bad.slice(0, 3).join(' | ')}` : ''), !!bad.length);
+}
+document.addEventListener('click', async e => { const b = e.target.closest('[data-predel]'); if (!b) return; if (!confirm('حذف الربط المسبق لهذا البريد؟')) return; try { await S.db.doc('prelink/' + b.dataset.predel).delete(); toast('حُذف.'); } catch (x) { fail(x); } });
 async function saveSettings(f) {
   const ps = String(f.get('periods') || '').split('\n').map(l => l.trim().split(/\s+/)).filter(r => r.length === 3 && /^\d\d:\d\d$/.test(r[1]) && /^\d\d:\d\d$/.test(r[2])).map(r => ({p:Number(r[0]), start:r[1], end:r[2]}));
   if (!ps.length) return toast('صيغة أوقات الحصص غير صحيحة.', true);
