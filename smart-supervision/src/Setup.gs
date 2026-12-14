@@ -157,7 +157,7 @@ function importStudents(urls) {
     append_('students', add);
     var counts = {}; found.forEach(function (f) { counts[f.class_id] = (counts[f.class_id] || 0) + 1; });
     audit_({ email: Session.getEffectiveUser().getEmail() }, 'import_students', batch, 'في الملفات ' + found.length + ' · أضيف ' + add.length);
-    return { added: add.length, found: found.length, counts: counts,
+    return { added: add.length, found: found.length, skipped: skipped, counts: counts,
       message: 'في الملفات ' + found.length + ' طالبًا، أضيف ' + add.length + ' (والموجود سابقًا تُرك).' + (skipped ? ' تُجوهل ' + skipped + ' صفًا بلا شعبة معروفة.' : '') + ' ' +
         Object.keys(counts).map(function (k) { return k + ': ' + counts[k]; }).join(' · ') };
   });
@@ -250,7 +250,7 @@ function menuDailyTriggerOff() { setDigestTrigger_(false); setSetting_('daily_di
 function setSetting_(k, v) { withLock_(function () { var row = find_('settings', 'key', k); if (row) update_('settings', row, { value: v }); else append_('settings', [{ key: k, value: v, note: '' }]); }); }
 
 /* ===== أرشفة بيانات التجربة ثم حذفها ===== */
-var TRIAL_SHEETS = ['students', 'behavior', 'behavior_log', 'attendance', 'plans', 'activities', 'sessions', 'announcements', 'notifications'];
+var TRIAL_SHEETS = ['behavior', 'behavior_log', 'attendance', 'plans', 'activities', 'sessions', 'announcements', 'notifications'];
 var RESET_PHRASE = 'أرشفة وحذف';
 
 function menuResetTrial() {
@@ -260,27 +260,30 @@ function menuResetTrial() {
     'سيُنسخ أولًا كل ما في الأوراق التالية إلى جدول أرشيف جديد في Drive حسابك، ثم تُفرَّغ:\n' + counts +
     '\nتبقى الإعدادات والمستخدمون والفصول والجدول والفئات وسجل الاطلاع.\nللمتابعة اكتب: ' + RESET_PHRASE, ui.ButtonSet.OK_CANCEL);
   if (r.getSelectedButton() !== ui.Button.OK || r.getResponseText().trim() !== RESET_PHRASE) { ui.alert('أُلغي الحذف، ولم يتغير شيء.'); return; }
-  var res = resetTrialData(RESET_PHRASE);
+  // قائمة الطلاب لا تُمس إلا بموافقة ثانية صريحة (مثلًا عند استبدال قائمة اصطناعية بالقائمة الرسمية)
+  var st = ui.alert('قائمة الطلاب', 'هل تريد أيضًا أرشفة قائمة الطلاب (' + Math.max(0, sheet_('students').getLastRow() - 1) + ') ثم تفريغها؟\nاختر «لا» إن كانت القائمة رسمية.', ui.ButtonSet.YES_NO);
+  var res = resetTrialData(RESET_PHRASE, { students: st === ui.Button.YES });
   ui.alert(res.message);
 }
 
 /** لا يحذف إلا بعبارة التأكيد، ولا يحذف قبل نجاح الأرشفة والتحقق من عدد صفوفها */
-function resetTrialData(phrase) {
+function resetTrialData(phrase, opts) {
   if (phrase !== RESET_PHRASE) throw new Error('عبارة التأكيد غير صحيحة؛ لم يُحذف شيء');
+  var sheets = TRIAL_SHEETS.concat(opts && opts.students ? ['students'] : []);
   var me = Session.getEffectiveUser().getEmail();
   return withLock_(function () {
     var src = ss_();
     var archive = SpreadsheetApp.create('أرشيف مركز الإشراف ' + today_() + ' ' + hm_().replace(':', ''));
     var total = 0;
-    TRIAL_SHEETS.forEach(function (k) {
+    sheets.forEach(function (k) {
       var s = sheet_(k); var n = Math.max(0, s.getLastRow() - 1);
       var copy = s.copyTo(archive).setName(SHEET_NAMES[k]);
       if (Math.max(0, copy.getLastRow() - 1) !== n) throw new Error('فشل التحقق من أرشفة ' + SHEET_NAMES[k] + '؛ لم يُحذف شيء');
       total += n;
     });
-    var blank = archive.getSheets().filter(function (s) { return TRIAL_SHEETS.map(function (k) { return SHEET_NAMES[k]; }).indexOf(s.getName()) < 0; });
+    var blank = archive.getSheets().filter(function (s) { return sheets.map(function (k) { return SHEET_NAMES[k]; }).indexOf(s.getName()) < 0; });
     blank.forEach(function (s) { if (archive.getSheets().length > 1) archive.deleteSheet(s); });
-    TRIAL_SHEETS.forEach(function (k) {
+    sheets.forEach(function (k) {
       var s = sheet_(k); if (s.getLastRow() > 1) s.getRange(2, 1, s.getLastRow() - 1, SCHEMA[k].length).clearContent();
     });
     classes_().forEach(function (c) { bump_(c.id); });

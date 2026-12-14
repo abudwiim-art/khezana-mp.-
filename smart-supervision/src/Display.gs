@@ -141,14 +141,14 @@ function displayKeys_() {
   return keys;
 }
 function checkDisplay_(classId, key) {
+  // المفتاح الصحيح يمر دائمًا، فلا تستطيع شاشة قديمة مُبطلة أن تحجب الشاشة الجديدة بمحاولاتها
+  var keys = displayKeys_();
+  if (classId && key && String(key).length >= 32 && keys[classId] === key) return;
   var cache = CacheService.getScriptCache();
   var bad = Number(cache.get('dbad_' + classId) || 0);
+  cache.put('dbad_' + classId, String(bad + 1), 600);
   if (bad >= 30) throw new Error('محاولات كثيرة برابط غير صالح. انتظر عشر دقائق أو اطلب رابطًا جديدًا.');
-  var keys = displayKeys_();
-  if (!classId || !key || key.length < 32 || keys[classId] !== key) {
-    cache.put('dbad_' + classId, String(bad + 1), 600);
-    throw new Error('رابط الشاشة غير صالح أو أُبطل. اطلب رابطًا جديدًا من مدير النظام.');
-  }
+  throw new Error('رابط الشاشة غير صالح أو أُبطل. اطلب رابطًا جديدًا من مدير النظام.');
 }
 function rotateDisplayKey_(classId) {
   var k = key_() + key_();

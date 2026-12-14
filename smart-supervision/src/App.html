@@ -13,6 +13,7 @@
     nav.tabs { background: #fff; border-bottom: 1px solid var(--line); display: flex; gap: 2px; padding: 0 14px; overflow-x: auto; }
     nav.tabs button { background: none; border: 0; padding: 12px 14px; cursor: pointer; font-weight: 700; color: var(--muted); border-bottom: 3px solid transparent; white-space: nowrap; }
     nav.tabs button.on { color: var(--navy); border-bottom-color: var(--red); }
+    @media (max-width: 640px) { header.top { padding: 8px 12px; } header.top .sub, header.top .me span.muted { display: none; } main { padding: 12px !important; } }
     nav.tabs .badge { background: var(--red); color: #fff; border-radius: 999px; padding: 0 7px; font-size: 12px; margin-inline-start: 4px; }
     main { padding: 18px; max-width: 1280px; margin: 0 auto; }
     .classcard h3 { display: flex; align-items: center; gap: 8px; }
@@ -30,16 +31,14 @@
   <div id="modal"></div>
 
 <script>
-var ROUTE = <?!= JSON.stringify(route || '') ?>, REF = <?!= JSON.stringify(refId || '') ?>, KEY = <?!= JSON.stringify(userKey || '') ?>;
-// رابط الدخول الشخصي يُحفظ في هذا المتصفح، فتفتح روابط البريد لاحقًا دون مفتاح
-try { if (KEY) localStorage.setItem('iman_login_key', KEY); else KEY = localStorage.getItem('iman_login_key') || ''; } catch (e) {}
+var ROUTE = <?!= JSON.stringify(route || '') ?>, REF = <?!= JSON.stringify(refId || '') ?>;
 var B = null, CUR = '', TIMER = null, OV = null, OFFSET = 0;
 
 /* ===== أدوات ===== */
 function call(op, args) {
   return new Promise(function (res, rej) {
     google.script.run.withSuccessHandler(function (r) { if (r && r.ok) res(r.data); else rej(new Error(r ? r.error : 'خطأ غير معروف')); })
-      .withFailureHandler(function (e) { rej(e); }).api(op, args || {}, KEY);
+      .withFailureHandler(function (e) { rej(new Error('تعذر الاتصال بالخادم. تحقق من الشبكة ثم أعد المحاولة؛ ما كتبته لم يُفقد.')); }).api(op, args || {});
   });
 }
 function h(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -51,7 +50,11 @@ function fmtTime(iso) { if (!iso) return ''; var d = new Date(iso); return d.toL
 function fmtDT(iso) { if (!iso) return ''; var d = new Date(iso); return d.toLocaleDateString('ar-BH-u-nu-latn', { day: 'numeric', month: 'short' }) + ' ' + fmtTime(iso); }
 function classOpts(sel, all) { return (all ? '<option value="">كل الفصول</option>' : '') + B.classes.map(function (c) { return '<option value="' + c.id + '"' + (c.id === sel ? ' selected' : '') + '>' + h(c.name) + '</option>'; }).join(''); }
 function periodOpts(sel) { return '<option value="">—</option>' + B.periods.map(function (p) { return '<option value="' + p.period + '"' + (Number(sel) === p.period ? ' selected' : '') + '>الحصة ' + p.period + ' (' + p.start + ')</option>'; }).join(''); }
-function isAdmin() { return B.me.role === 'supervisor' || B.me.role === 'admin'; }
+function isAdmin() { return B.me.role === 'supervisor' || B.me.role === 'admin'; } // مستوى الإشراف
+function isSysAdmin() { return B.me.role === 'admin'; }
+/** يمنع النقر المكرر: يعطّل الزر حتى تنتهي العملية، ويُظهر حالة التنفيذ */
+function busy(btn, p) { if (!btn) return p; if (btn.disabled) return Promise.reject(new Error('جارٍ التنفيذ…')); var t = btn.textContent; btn.disabled = true; btn.textContent = 'جارٍ التنفيذ…'; return p.then(function (r) { btn.disabled = false; btn.textContent = t; return r; }, function (e) { btn.disabled = false; btn.textContent = t; throw e; }); }
+function empty(msg) { return '<div class="empty">' + h(msg) + '</div>'; }
 function modal(html) { $('modal').innerHTML = '<div class="modal-bg" onclick="if(event.target===this)closeModal()"><div class="modal">' + html + '</div></div>'; }
 function closeModal() { $('modal').innerHTML = ''; }
 function val(id) { var e = $(id); return e ? e.value : ''; }
@@ -62,16 +65,19 @@ var IMP_AR = { improved: 'تحسّن', no_change: 'لا تغيير', worse: 'ت�
 var TYPES = { opening_question: 'سؤال بداية الحصة', mcq: 'اختيار من متعدد', true_false: 'صواب وخطأ', exit_ticket: 'تذكرة الخروج', message: 'رسالة تحفيزية' };
 
 /* ===== التنقل ===== */
-var VIEWS_ADMIN = [['home', 'الرئيسية'], ['behavior', 'السلوك'], ['attendance', 'الحضور'], ['plans', 'التحضير'], ['screens', 'الشاشات والأنشطة'], ['inbox', 'الوارد'], ['help', 'الإعدادات والمساعدة']];
-var VIEWS_TEACHER = [['record', 'رصد سلوك'], ['attendance', 'الحضور'], ['plans', 'التحضير'], ['screens', 'شاشة الفصل'], ['mine', 'سجلاتي']];
+var VIEWS_ADMIN = [['home', 'لوحة القيادة'], ['behavior', 'السلوك'], ['attendance', 'الحضور'], ['plans', 'التحضير'], ['screens', 'الشاشات والأنشطة'], ['inbox', 'الوارد'], ['help', 'الإعدادات']];
+var VIEWS_TEACHER = [['record', 'رصد سلوك'], ['attendance', 'الحضور'], ['plans', 'التحضير'], ['screens', 'شاشة الفصل'], ['mine', 'سجلاتي'], ['inbox', 'إشعاراتي']];
 
 function tabs() {
   var v = isAdmin() ? VIEWS_ADMIN : VIEWS_TEACHER;
   $('tabs').innerHTML = v.map(function (x) { return '<button data-v="' + x[0] + '" class="' + (x[0] === CUR ? 'on' : '') + '" onclick="go(\'' + x[0] + '\')">' + x[1] + (x[0] === 'inbox' ? ' <span class="badge hidden" id="unread"></span>' : '') + '</button>'; }).join('');
 }
-function go(v, ref) {
-  CUR = v; clearInterval(TIMER); TIMER = null; tabs(); window.scrollTo(0, 0);
-  ({ home: vHome, behavior: vBehavior, attendance: isAdmin() ? vAttendanceAdmin : vAttendance, plans: vPlans, screens: vScreens, inbox: vInbox, help: vHelp, record: vRecord, mine: vMine }[v] || vHome)(ref);
+var GOF = null;
+function go(v, ref, filter) {
+  CUR = v; clearInterval(TIMER); TIMER = null; GOF = filter || null; tabs(); window.scrollTo(0, 0); closeModal();
+  var map = { behavior: vBehavior, attendance: isAdmin() ? vAttendanceAdmin : vAttendance, plans: vPlans, screens: vScreens, inbox: vInbox, record: vRecord, mine: vMine };
+  if (isAdmin()) { map.home = vHome; map.help = vHelp; }
+  (map[v] || (isAdmin() ? vHome : vRecord))(ref);
 }
 function setUnread(n) { var e = $('unread'); if (!e) return; e.textContent = n; e.classList.toggle('hidden', !n); }
 
@@ -79,31 +85,52 @@ call('boot').then(function (b) {
   B = b;
   $('appName').textContent = b.app_name; $('schoolName').textContent = b.school_name;
   if (b.logo) { $('logo').src = b.logo; $('logo').classList.remove('hidden'); }
-  $('me').innerHTML = h(b.me.name) + '<br><span style="opacity:.8">' + ({ supervisor: 'المشرف الإداري', admin: 'مدير النظام', teacher: 'معلم' }[b.me.role]) + '</span>';
+  $('me').innerHTML = h(b.me.name) + '<br><span style="opacity:.8">' + h(b.me.role_ar) + '</span>';
   var r = ROUTE || (isAdmin() ? 'home' : 'record');
   go(r, REF);
-  if (isAdmin()) setInterval(function () { if (CUR !== 'home') call('overview').then(function (o) { setUnread(o.unread); }).catch(function () {}); }, 20000);
+  setInterval(function () { if (CUR !== 'home' && CUR !== 'screens' && CUR !== 'inbox') call('overview').then(function (o) { setUnread(o.unread); }).catch(function () {}); }, 30000);
 }).catch(function (e) {
   $('me').textContent = '';
   $('view').innerHTML = '<div class="card"><h2>تعذر الدخول</h2><p>' + h(e.message || e) + '</p></div>';
 });
 
-/* ===== الرئيسية (المشرف) ===== */
+/* ===== لوحة القيادة (المشرف ومدير النظام) ===== */
+var DF = null;
 function vHome() {
-  $('view').innerHTML = '<div class="grid g4" id="kpis"></div><h2 style="margin-top:18px">الفصول الآن <span class="muted" id="perNow"></span></h2><div class="grid g2" id="classes"></div>';
-  call('behaviorSummary', {}).then(function (s) {
-    var k = s.kpis;
-    $('kpis').innerHTML = [['رصد اليوم', k.today], ['جديد لم يُطّلع عليه', k.new, k.new > 0], ['عاجل مفتوح', k.urgent, k.urgent > 0], ['ينتظر استيضاحًا', k.clarification], ['متابعات مستحقة', k.due, k.due > 0], ['حالات مفتوحة', k.open]]
-      .map(function (x) { return '<div class="kpi' + (x[2] ? ' alert' : '') + '"><b>' + x[1] + '</b>' + x[0] + '</div>'; }).join('') + '<div class="kpi" id="kpiPlans"><b>…</b>تحضير بانتظار المراجعة</div>';
-  }).catch(fail);
+  DF = DF || { from: B.today, to: B.today, class_id: '' };
+  $('view').innerHTML = '<div class="row" style="justify-content:space-between"><h2>لوحة القيادة <span class="muted" id="clockNow"></span></h2>' +
+    '<div class="row"><label class="muted">من</label><input type="date" id="dFrom" value="' + DF.from + '" style="width:auto"><label class="muted">إلى</label><input type="date" id="dTo" value="' + DF.to + '" style="width:auto">' +
+    '<select id="dClass" style="width:auto">' + classOpts(DF.class_id, true) + '</select><button class="btn sm" onclick="loadDash()">تطبيق</button></div></div>' +
+    '<div id="dash" class="grid g4"><div class="kpi skeleton">جارٍ التحميل…</div></div>' +
+    '<h2 style="margin-top:18px">الفصول الآن <span class="muted" id="perNow"></span></h2><div class="grid g2" id="classes"><div class="card skeleton">جارٍ التحميل…</div></div>';
+  loadDash();
   var load = function () { call('overview').then(renderOverview).catch(function (e) { $('perNow').textContent = '(تعذر التحديث: ' + (e.message || e) + ')'; }); };
-  load(); TIMER = setInterval(load, 6000);
+  load(); TIMER = setInterval(function () { load(); if ($('clockNow')) $('clockNow').textContent = clockText(); }, 6000);
+  $('clockNow').textContent = clockText();
+}
+function clockText() { var d = new Date(Date.now() + OFFSET); return d.toLocaleDateString('ar-BH-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Bahrain' }) + ' · ' + d.toLocaleTimeString('ar-BH-u-nu-latn', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Bahrain' }); }
+function loadDash() {
+  DF = { from: val('dFrom') || B.today, to: val('dTo') || B.today, class_id: val('dClass') };
+  call('dashboard', DF).then(function (d) {
+    var p = d.plans, a = d.attendance, b = d.behavior;
+    var card = function (label, n, sub, go2, alert) { return '<button class="kpi' + (alert ? ' alert' : '') + '" onclick="' + go2 + '"><b>' + n + '</b>' + label + (sub ? '<span class="muted">' + sub + '</span>' : '') + '</button>'; };
+    var bq = "go('behavior',null,{from:'" + d.from + "',to:'" + d.to + "',class_id:'" + d.class_id + "'";
+    $('dash').innerHTML =
+      card('سلوك إيجابي', b.positive, '', bq + ",kind:'positive',status:''})") +
+      card('يحتاج متابعة', b.followup, '', bq + ",kind:'followup',status:''})") +
+      card('حالات عاجلة', b.urgent, 'مفتوح الآن: ' + b.urgent_open, bq + ",kind:'urgent',status:''})", b.urgent_open > 0) +
+      card('جديد لم يُطّلع عليه', b.new_, 'مفتوح إجمالًا: ' + b.open, bq + ",status:'new'})", b.new_ > 0) +
+      card('متابعات مستحقة', b.due, 'ينتظر استيضاحًا: ' + b.clarification, bq + ",status:'open'})", b.due > 0) +
+      card('التحضير', p.total, 'مرسل ' + p.sent + ' · مُطّلع ' + p.seen + ' · معتمد ' + p.approved + ' · تعديل ' + p.needs_revision, "go('plans',null,{status:'sent'})", p.pending_all > 0) +
+      card('الحضور المرصود', a.marks ? Math.round(100 * (a.present + a.late) / a.marks) + '%' : '—', a.marks ? 'غياب ' + a.absent + ' · تأخر ' + a.late + ' · مستأذن ' + a.excused + ' · ' + a.periods_taken + ' حصة' : 'لم يُرصد حضور في المدة', "go('attendance')") +
+      card('إشعارات غير مقروءة', d.unread, '', "go('inbox')", d.unread > 0) +
+      card('أنشطة على الشاشات', d.screens.length, d.screens.map(function (x) { return h(x.class_name) + ': ' + h(x.status_ar); }).join(' · '), "go('screens')");
+  }).catch(fail);
 }
 function renderOverview(o) {
   OV = o; OFFSET = o.now - Date.now();
   if (CUR !== 'home' && CUR !== 'screens') return;
   setUnread(o.unread);
-  if ($('kpiPlans')) $('kpiPlans').innerHTML = '<b>' + o.plans_pending + '</b>تحضير بانتظار المراجعة';
   if ($('perNow')) $('perNow').textContent = o.period ? '· الحصة ' + o.period : '· خارج وقت الحصص';
   var box = $('classes'); if (!box) return;
   box.innerHTML = o.classes.map(classCard).join('');
@@ -185,22 +212,27 @@ function sendRecord() {
 /* ===== السلوك (المشرف) ===== */
 function vBehavior(ref) {
   var to = B.today; var d = new Date(B.today); d.setDate(d.getDate() - 30); var from = d.toISOString().slice(0, 10);
+  var F = GOF || {}; if (F.from) from = F.from; if (F.to) to = F.to;
   $('view').innerHTML = '<div class="row" style="justify-content:space-between"><h2>الإشراف السلوكي</h2><button class="btn" onclick="go(\'record\')">+ رصد جديد</button></div>' +
     '<div class="card"><div class="row">' +
     '<div><label class="f">من</label><input type="date" id="bFrom" value="' + from + '"></div><div><label class="f">إلى</label><input type="date" id="bTo" value="' + to + '"></div>' +
-    '<div><label class="f">الفصل</label><select id="bClass">' + classOpts('', true) + '</select></div>' +
-    '<div><label class="f">الحالة</label><select id="bStatus"><option value="">الكل</option><option value="open" selected>المفتوحة</option>' + Object.keys(ST_AR).map(function (k) { return '<option value="' + k + '">' + ST_AR[k] + '</option>'; }).join('') + '</select></div>' +
+    '<div><label class="f">الفصل</label><select id="bClass">' + classOpts(F.class_id || '', true) + '</select></div>' +
+    '<div><label class="f">الحالة</label><select id="bStatus"><option value="">الكل</option><option value="open">المفتوحة</option>' + Object.keys(ST_AR).map(function (k) { return '<option value="' + k + '">' + ST_AR[k] + '</option>'; }).join('') + '</select></div>' +
     '<div><label class="f">النوع</label><select id="bKind"><option value="">الكل</option><option value="positive">إيجابي</option><option value="negative">غير الإيجابي</option><option value="followup">يحتاج متابعة</option><option value="urgent">عاجل</option></select></div>' +
+    '<div><label class="f">بحث بالاسم أو الفئة</label><input type="text" id="bQ" oninput="filterBList()" placeholder="اكتب للتصفية…"></div>' +
     '<div><label class="f">&nbsp;</label><button class="btn" onclick="loadBehavior()">عرض</button></div></div></div>' +
     '<div class="grid g2" style="margin-top:14px"><div class="card" id="bByClass"></div><div class="card" id="bWatch"></div></div>' +
     '<div class="card" style="margin-top:14px;padding:0;overflow:auto" id="bList"></div>';
+  $('bStatus').value = F.status !== undefined ? F.status : 'open'; $('bKind').value = F.kind || '';
   loadBehavior();
   if (ref) openBehavior(ref);
 }
+var BLIST = [];
+function filterBList() { var q = val('bQ').trim(); $('bList').innerHTML = behaviorTable(BLIST.filter(function (r) { return !q || (r.student_name + ' ' + r.category + ' ' + r.recorded_by_name).indexOf(q) > -1; }), true); }
 function loadBehavior() {
   var a = { from: val('bFrom'), to: val('bTo'), class_id: val('bClass'), status: val('bStatus'), kind: val('bKind') };
   $('bList').innerHTML = '<div style="padding:14px">جارٍ التحميل…</div>';
-  call('listBehavior', a).then(function (l) { $('bList').innerHTML = behaviorTable(l, true); }).catch(fail);
+  call('listBehavior', a).then(function (l) { BLIST = l; filterBList(); }).catch(fail);
   call('behaviorSummary', { from: a.from, to: a.to }).then(function (s) {
     $('bByClass').innerHTML = '<h3>توزيع الفصول</h3><table><tr><th>الفصل</th><th>إيجابي</th><th>متابعة</th><th>عاجل</th><th>مفتوح</th></tr>' +
       s.by_class.map(function (c) { return '<tr><td>' + h(c.name) + '</td><td>' + c.positive + '</td><td>' + c.followup + '</td><td>' + c.urgent + '</td><td>' + c.open + '</td></tr>'; }).join('') + '</table>' +
@@ -213,7 +245,7 @@ function loadBehavior() {
   }).catch(fail);
 }
 function behaviorTable(l, admin) {
-  if (!l.length) return '<div style="padding:14px" class="muted">لا سجلات</div>';
+  if (!l.length) return empty('لا سجلات تطابق التصفية');
   return '<table><tr><th>التاريخ</th><th>الطالب</th><th>الفصل</th><th>السلوك</th><th>الحالة</th>' + (admin ? '<th>رصدها</th><th>المتابعة</th>' : '') + '</tr>' + l.map(function (r) {
     return '<tr class="click" onclick="openBehavior(\'' + r.id + '\')"><td>' + r.date + (r.period ? ' · ح' + r.period : '') + '</td><td>' + h(r.student_name) + '</td><td>' + h(r.class_name) + '</td>' +
       '<td><span class="pill ' + r.kind + '">' + h(r.category) + '</span>' + (r.priority === 'urgent' && r.kind !== 'urgent' ? ' <span class="pill red">عاجلة</span>' : '') + '</td><td>' + h(r.status_ar) + (r.corrected ? ' <span class="muted">(مُصحّح)</span>' : '') + '</td>' +
@@ -244,7 +276,7 @@ function openBehavior(id) {
         '<div class="row"><div style="flex:2"><label class="f">النتيجة</label><input type="text" id="uOutcome" value="' + h(r.outcome || '') + '"></div><div style="flex:1"><label class="f">مؤشر التحسن</label><select id="uImp"><option value="">—</option>' +
         Object.keys(IMP_AR).map(function (k) { return '<option value="' + k + '"' + (k === r.improvement ? ' selected' : '') + '>' + IMP_AR[k] + '</option>'; }).join('') + '</select></div></div>' +
         '<label class="f">ملاحظات المشرف الخاصة <span class="muted">(لا يراها المعلم)</span></label><textarea id="uSup">' + h(r.supervisor_notes || '') + '</textarea>' +
-        '<div class="row" style="margin-top:10px"><button class="btn" onclick="saveBehavior(\'' + r.id + '\')">حفظ</button></div>';
+        '<div class="row" style="margin-top:10px"><button class="btn" onclick="saveBehavior(this,\'' + r.id + '\')">حفظ</button></div>';
     }
     if (!admin && r.status === 'needs_clarification') {
       form = '<hr><h3>الرد على الاستيضاح</h3><textarea id="cAns"></textarea><button class="btn" style="margin-top:8px" onclick="answerClar(\'' + r.id + '\')">إرسال الإيضاح</button>';
@@ -260,10 +292,10 @@ function openBehavior(id) {
     modal(info + form + hist + '<div class="row" style="margin-top:12px"><button class="btn ghost" onclick="closeModal()">إغلاق</button></div>');
   }).catch(function (e) { closeModal(); fail(e); });
 }
-function saveBehavior(id) {
+function saveBehavior(btn, id) {
   var a = { id: id, status: val('uStatus'), priority: val('uPri'), note: val('uNote'), outcome: val('uOutcome'), improvement: val('uImp'), supervisor_notes: val('uSup') };
   if (val('uOwner') || val('uDue')) { a.owner_email = val('uOwner'); a.review_date = val('uDue'); }
-  call('updateBehavior', a).then(function (r) { toast(r.changed ? 'تم الحفظ' : 'لا تغييرات'); openBehavior(id); if ($('bList')) loadBehavior(); }).catch(fail);
+  busy(btn, call('updateBehavior', a)).then(function (r) { toast(r.changed ? 'تم الحفظ' : 'لا تغييرات'); openBehavior(id); if ($('bList')) loadBehavior(); }).catch(fail);
 }
 function answerClar(id) { call('answerClarification', { id: id, answer: val('cAns') }).then(function () { toast('أُرسل الإيضاح'); closeModal(); if (CUR === 'mine') vMine(); }).catch(fail); }
 function correctRec(id) {
@@ -335,7 +367,7 @@ function vPlans(ref) {
   var admin = isAdmin();
   $('view').innerHTML = (admin ? '' : '<div class="card" id="pForm"></div>') +
     '<div class="row" style="justify-content:space-between;margin-top:14px"><h2>' + (admin ? 'تحضير المعلمين' : 'تحضيري') + '</h2><div class="row">' +
-    (admin ? '<select id="pClass" onchange="loadPlans()">' + classOpts('', true) + '</select>' : '') +
+    (admin ? '<select id="pClass" onchange="loadPlans()">' + classOpts((GOF && GOF.class_id) || '', true) + '</select>' : '') +
     '<select id="pStatus" onchange="loadPlans()"><option value="">كل الحالات</option><option value="sent"' + (admin ? ' selected' : '') + '>مرسل</option><option value="seen">مُطّلع عليه</option><option value="approved">معتمد</option><option value="needs_revision">يحتاج تعديل</option></select></div></div>' +
     '<div class="card" style="padding:0;overflow:auto" id="pList">جارٍ التحميل…</div>';
   if (!admin) planForm();
@@ -367,23 +399,25 @@ function loadPlans(ref) {
       return '<tr class="click" onclick="openPlan(\'' + p.id + '\')"><td>' + p.date + (p.period ? ' · ح' + p.period : '') + '</td><td>' + h(p.class_name) + ' · ' + h(p.subject) + '</td>' + (isAdmin() ? '<td>' + h(p.teacher_name) + '</td>' : '') +
         '<td>' + h(p.objective.slice(0, 80)) + '</td><td><span class="pill' + (p.status === 'approved' ? ' ok' : p.status === 'needs_revision' ? ' red' : '') + '">' + h(p.status_ar) + '</span></td></tr>';
     }).join('') + '</table>' : '<div style="padding:14px" class="muted">لا يوجد تحضير</div>';
-    if (ref) openPlan(ref, true);
+    if (ref) openPlan(ref);
   }).catch(fail);
 }
-function openPlan(id, fetchIfMissing) {
-  var p = PLANS.filter(function (x) { return x.id === id; })[0];
-  if (!p) { if (fetchIfMissing) call('listPlans', {}).then(function (l) { PLANS = l; if (l.some(function (x) { return x.id === id; })) openPlan(id); }).catch(fail); return; }
+function openPlan(id) {
+  modal('<div class="skeleton">جارٍ التحميل…</div>');
   var admin = isAdmin();
-  if (admin && p.status === 'sent') call('reviewPlan', { id: id, status: 'seen' }).then(function () { p.status = 'seen'; p.status_ar = 'مُطّلع عليه'; }).catch(function () {});
-  modal('<h2>تحضير ' + h(p.subject) + ' · ' + h(p.class_name) + '</h2><div class="muted">' + h(p.teacher_name) + ' · ' + p.date + (p.period ? ' · الحصة ' + p.period : '') + ' · أُرسل ' + fmtDT(p.created_at) + '</div>' +
-    '<p><b>الهدف:</b><br>' + h(p.objective) + '</p>' + (p.opening ? '<p><b>نشاط البداية:</b><br>' + h(p.opening) + '</p>' : '') + (p.assessment ? '<p><b>التقويم:</b><br>' + h(p.assessment) + '</p>' : '') +
-    (p.attachment ? '<p><a href="' + h(p.attachment) + '" target="_blank">فتح المرفق</a></p>' : '') +
-    (p.review_note ? '<p><b>ملاحظة المشرف:</b> ' + h(p.review_note) + ' <span class="muted">(' + h(p.reviewed_by) + ')</span></p>' : '') +
-    (admin ? '<hr><label class="f">ملاحظة المشرف</label><textarea id="rvNote"></textarea><div class="row" style="margin-top:10px"><button class="btn" onclick="review(\'' + id + '\',\'approved\')">اعتماد</button><button class="btn red" onclick="review(\'' + id + '\',\'needs_revision\')">يحتاج تعديل</button><button class="btn ghost" onclick="closeModal()">إغلاق</button></div>'
-      : '<div class="row" style="margin-top:10px">' + (['sent', 'needs_revision'].indexOf(p.status) > -1 ? '<button class="btn" onclick="closeModal();editPlan(\'' + id + '\')">تعديل</button>' : '') + '<button class="btn ghost" onclick="closeModal()">إغلاق</button></div>'));
+  call('getPlan', { id: id }).then(function (p) {
+    PLANS = PLANS.filter(function (x) { return x.id !== id; }).concat([p]);
+    modal('<h2>تحضير ' + h(p.subject) + ' · ' + h(p.class_name) + ' <span class="pill' + (p.status === 'approved' ? ' ok' : p.status === 'needs_revision' ? ' red' : '') + '">' + h(p.status_ar) + '</span></h2><div class="muted">' + h(p.teacher_name) + ' · ' + p.date + (p.period ? ' · الحصة ' + p.period : '') + ' · أُرسل ' + fmtDT(p.created_at) + (p.seen_at ? ' · اطُّلع عليه ' + fmtDT(p.seen_at) : '') + '</div>' +
+      '<p><b>هدف الدرس:</b><br>' + h(p.objective) + '</p>' + (p.opening ? '<p><b>نشاط بداية الحصة:</b><br>' + h(p.opening) + '</p>' : '') + (p.assessment ? '<p><b>التقويم:</b><br>' + h(p.assessment) + '</p>' : '') +
+      (p.attachment ? '<p><a href="' + h(p.attachment) + '" target="_blank" rel="noopener">فتح المرفق في Drive</a></p>' : '') +
+      (p.review_note ? '<p><b>ملاحظة المشرف:</b> ' + h(p.review_note) + ' <span class="muted">(' + h(p.reviewed_by) + ')</span></p>' : '') +
+      (admin ? '<hr><label class="f">ملاحظة المشرف <span class="muted">(إلزامية عند طلب التعديل)</span></label><textarea id="rvNote"></textarea><div class="row" style="margin-top:10px"><button class="btn" onclick="review(this,\'' + id + '\',\'approved\')">اعتماد</button><button class="btn red" onclick="review(this,\'' + id + '\',\'needs_revision\')">يحتاج تعديلًا</button><button class="btn ghost" onclick="closeModal()">إغلاق</button></div>'
+        : '<div class="row" style="margin-top:10px">' + (['sent', 'needs_revision'].indexOf(p.status) > -1 ? '<button class="btn" onclick="closeModal();editPlan(\'' + id + '\')">تعديل</button>' : '') + '<button class="btn ghost" onclick="closeModal()">إغلاق</button></div>'));
+    if (admin && $('pList')) loadPlans();
+  }).catch(function (e) { closeModal(); fail(e); });
 }
 function editPlan(id) { var p = PLANS.filter(function (x) { return x.id === id; })[0]; planForm(p); window.scrollTo(0, 0); }
-function review(id, status) { call('reviewPlan', { id: id, status: status, note: val('rvNote') }).then(function () { toast('تم'); closeModal(); loadPlans(); }).catch(fail); }
+function review(btn, id, status) { busy(btn, call('reviewPlan', { id: id, status: status, note: val('rvNote') })).then(function () { toast(status === 'approved' ? 'اعتُمد التحضير وأُشعر المعلم' : 'أُعيد للتعديل وأُشعر المعلم'); closeModal(); loadPlans(); }).catch(fail); }
 
 /* ===== الشاشات والأنشطة ===== */
 function vScreens() {
@@ -395,13 +429,13 @@ function vScreens() {
     '<label class="f">العنوان</label><input type="text" id="sTitle"><label class="f">النص أو السؤال</label><textarea id="sBody"></textarea><div id="sExtra"></div>' +
     '<div class="row"><div style="flex:1"><label class="f">المدة بالدقائق (0 بلا مؤقت)</label><input type="number" id="sDur" value="3" min="0" max="60"></div>' +
     '<div style="flex:1"><label class="f">&nbsp;</label><label><input type="checkbox" id="sShow"> إظهار النتيجة للفصل</label><br><label><input type="checkbox" id="sAuto"> ابدأ فورًا</label></div></div>' +
-    '<button class="btn" style="margin-top:12px" onclick="sendAct()">إرسال</button></div>' +
+    '<button class="btn" style="margin-top:12px" onclick="sendAct(this)">إرسال</button></div>' +
     '<div class="card"><h2>إعلان على الشاشات</h2><label class="f">النص</label><textarea id="anText" maxlength="300"></textarea><label class="f">يظهر لمدة (دقائق)</label><input type="number" id="anMin" value="10" min="1" max="480">' +
-    '<p class="muted">يُرسل إلى الفصول المختارة في القائمة المجاورة.</p><button class="btn" onclick="sendAnn()">نشر الإعلان</button>' +
-    (admin ? '<hr><h3>روابط شاشات الفصول</h3><div id="links" class="muted">…</div>' : '') + '</div></div>' +
+    '<p class="muted">يُرسل إلى الفصول المختارة في القائمة المجاورة.</p><button class="btn" onclick="sendAnn(this)">نشر الإعلان</button>' +
+    (isSysAdmin() ? '<hr><h3>روابط شاشات الفصول</h3><div id="links" class="muted">…</div>' : '') + '</div></div>' +
     '<h2 style="margin-top:18px">حالة الشاشات</h2><div class="grid g2" id="classes"></div>';
   typeFields();
-  if (admin) call('displayLinks').then(renderLinks).catch(fail);
+  if (isSysAdmin()) call('displayLinks').then(renderLinks).catch(fail);
   var load = function () { call('overview').then(renderOverview).catch(function () {}); };
   load(); TIMER = setInterval(load, 6000);
 }
@@ -413,62 +447,117 @@ function typeFields() {
   $('sExtra').innerHTML = x;
   $('sDur').value = t === 'message' ? 0 : 3;
 }
-function sendAct() {
+function sendAct(btn) {
   var tg = Array.prototype.map.call(document.querySelectorAll('[data-t].on'), function (x) { return x.getAttribute('data-t'); });
   var c = val('sCorrect');
-  call('sendActivity', { targets: tg, type: val('sType'), title: val('sTitle'), body: val('sBody'), options: val('sOpts').split('\n'), correct: c ? Number(c) - 1 : '', answer: val('sAnswer'), duration: val('sDur'), show_results: $('sShow').checked, autostart: $('sAuto').checked })
+  busy(btn, call('sendActivity', { targets: tg, type: val('sType'), title: val('sTitle'), body: val('sBody'), options: val('sOpts').split('\n'), correct: c ? Number(c) - 1 : '', answer: val('sAnswer'), duration: val('sDur'), show_results: $('sShow').checked, autostart: $('sAuto').checked }))
     .then(function () { toast('أُرسل النشاط'); $('sTitle').value = ''; $('sBody').value = ''; return call('overview'); }).then(renderOverview).catch(fail);
 }
-function sendAnn() {
+function sendAnn(btn) {
   var tg = Array.prototype.map.call(document.querySelectorAll('[data-t].on'), function (x) { return x.getAttribute('data-t'); });
-  call('sendAnnouncement', { targets: tg, text: val('anText'), minutes: val('anMin') }).then(function () { toast('نُشر الإعلان'); $('anText').value = ''; }).catch(fail);
+  busy(btn, call('sendAnnouncement', { targets: tg, text: val('anText'), minutes: val('anMin') })).then(function () { toast('نُشر الإعلان'); $('anText').value = ''; }).catch(fail);
 }
 function renderLinks(l) {
   $('links').innerHTML = l.map(function (x) {
     return '<div style="margin:6px 0"><b>' + h(x.name) + '</b><div class="row"><input type="text" readonly value="' + h(x.url) + '" onclick="this.select()" style="flex:1"><a class="btn sm ghost" href="' + h(x.url) + '" target="_blank">معاينة</a>' +
-      '<button class="btn sm ghost" onclick="if(confirm(\'سيتوقف الرابط القديم لهذه الشاشة. متابعة؟\'))call(\'newDisplayKey\',{class_id:\'' + x.id + '\'}).then(renderLinks).catch(fail)">رابط جديد</button></div></div>';
+      '<button class="btn sm ghost" onclick="if(confirm(\'سيتوقف الرابط القديم لهذه الشاشة فورًا. متابعة؟\'))busy(this,call(\'newDisplayKey\',{class_id:\'' + x.id + '\'})).then(function(l){toast(\'أُبطل الرابط القديم\');renderLinks(l);}).catch(fail)">رابط جديد</button></div>' + (x.rotated_at ? '<div class="muted">آخر تجديد: ' + fmtDT(x.rotated_at) + '</div>' : '') + '</div>';
   }).join('') + '<p class="muted">افتح كل رابط على شاشة فصله فقط. الرابط مفتاح دخول الشاشة؛ لا ينشر في مجموعات.</p>';
 }
 
-/* ===== الوارد ===== */
+/* ===== الوارد (المشرف: وارد الإدارة · المعلم: إشعاراته الخاصة) ===== */
+var NT = { behavior: 'السلوك', clarification: 'الاستيضاح', followup: 'المتابعات', plan: 'التحضير', attendance: 'الحضور', activity: 'نتائج الأنشطة', digest: 'الملخص اليومي' };
 function vInbox() {
-  $('view').innerHTML = '<div class="row" style="justify-content:space-between"><h2>الوارد</h2><div class="row"><select id="iClass" onchange="loadInbox()">' + classOpts('', true) + '</select>' +
-    '<select id="iType" onchange="loadInbox()"><option value="">كل الأنواع</option><option value="behavior">السلوك</option><option value="plan">التحضير</option><option value="attendance">الحضور</option><option value="activity">نتائج الأنشطة</option></select>' +
-    '<label><input type="checkbox" id="iUnread" onchange="loadInbox()"> غير المقروء</label><button class="btn ghost sm" onclick="call(\'markRead\',{all:true}).then(loadInbox).catch(fail)">تعليم الكل مقروءًا</button></div></div>' +
-    '<div class="card" style="padding:0" id="iList">جارٍ التحميل…</div>';
+  $('view').innerHTML = '<div class="row" style="justify-content:space-between"><h2>' + (isAdmin() ? 'الوارد' : 'إشعاراتي') + '</h2><div class="row"><select id="iClass" onchange="loadInbox()" style="width:auto">' + classOpts('', true) + '</select>' +
+    '<select id="iType" onchange="loadInbox()" style="width:auto"><option value="">كل الأنواع</option>' + Object.keys(NT).map(function (k) { return '<option value="' + k + '">' + NT[k] + '</option>'; }).join('') + '</select>' +
+    '<label><input type="checkbox" id="iUnread" onchange="loadInbox()"> غير المقروء</label><button class="btn ghost sm" onclick="busy(this,call(\'markRead\',{all:true})).then(loadInbox).catch(fail)">تعليم الكل مقروءًا</button></div></div>' +
+    '<div class="card" style="padding:0" id="iList"><div class="skeleton" style="padding:14px">جارٍ التحميل…</div></div>';
   loadInbox();
-  TIMER = setInterval(loadInbox, 15000);
+  TIMER = setInterval(loadInbox, 20000);
 }
 function loadInbox() {
   call('inbox', { class_id: val('iClass'), type: val('iType'), unread: $('iUnread') && $('iUnread').checked }).then(function (l) {
     setUnread(l.filter(function (n) { return !n.read; }).length);
     $('iList').innerHTML = l.length ? '<table>' + l.map(function (n) {
       var kind = n.type.indexOf('urgent') > -1 ? 'urgent' : n.type.indexOf('positive') > -1 ? 'positive' : '';
-      return '<tr class="click" style="' + (n.read ? '' : 'font-weight:700') + '" onclick="openNote(\'' + n.id + '\',\'' + n.type + '\',\'' + n.ref + '\')"><td style="width:110px" class="muted">' + fmtDT(n.at) + '</td><td>' +
-        (kind ? '<span class="pill ' + kind + '">' + (kind === 'urgent' ? 'عاجل' : 'إيجابي') + '</span> ' : '') + h(n.title) + '<div class="muted">' + h(n.body) + '</div></td><td>' + h(n.class_name) + '</td></tr>';
-    }).join('') + '</table>' : '<div style="padding:14px" class="muted">لا جديد</div>';
+      var mail = n.email_status === 'failed' ? ' <span class="pill red" title="' + h(n.email_error) + '">تعذر البريد</span>' : n.email_status === 'sent' ? ' <span class="muted">· بريد ✓</span>' : '';
+      return '<tr class="click" style="' + (n.read ? '' : 'font-weight:700') + '" onclick="openNote(\'' + n.id + '\',\'' + h(n.type) + '\',\'' + h(n.ref) + '\')"><td style="width:120px" class="muted">' + fmtDT(n.at) + '</td><td>' +
+        (kind ? '<span class="pill ' + kind + '">' + (kind === 'urgent' ? 'عاجل' : 'إيجابي') + '</span> ' : '') + h(n.title) + mail + '<div class="muted">' + h(n.body) + '</div></td><td>' + h(n.class_name) + '</td></tr>';
+    }).join('') + '</table>' : empty('لا إشعارات بهذه التصفية');
   }).catch(fail);
 }
 function openNote(id, type, ref) {
   call('markRead', { ids: [id] }).catch(function () {});
-  if (type.indexOf('behavior') === 0) openBehavior(ref);
+  if (type.indexOf('behavior') === 0 || type === 'followup_assigned' || type === 'clarification_request') { if (isAdmin()) go('behavior', ref); else go('mine', ref); }
   else if (type.indexOf('plan') === 0) go('plans', ref);
   else if (type === 'attendance') go('attendance');
-  else if (type === 'activity_result') go('home');
-  setTimeout(loadInbox, 800);
+  else if (type === 'activity_result') go(isAdmin() ? 'home' : 'screens');
+  else setTimeout(loadInbox, 600);
 }
 
-/* ===== الإعدادات والمساعدة ===== */
+/* ===== الإعدادات (المشرف: دليل مختصر · مدير النظام: المستخدمون والإعدادات والشاشات) ===== */
 function vHelp() {
-  $('view').innerHTML = '<div class="card" style="max-width:860px"><h2>الإعدادات</h2>' +
-    '<p>كل الإعدادات والبيانات المرجعية تُعدَّل من جدول Google مباشرة دون كود:</p>' +
-    '<p><a class="btn" href="' + h(B.sheet_url) + '" target="_blank">فتح جدول البيانات</a></p>' +
-    '<ul><li><b>المستخدمون:</b> أضف المعلم ببريده المدرسي، والدور teacher، وفصوله مثل 11-a,11-c (أو * لكل الفصول).</li>' +
-    '<li><b>فئات السلوك:</b> عدّل التسمية أو أوقف الفئة بكتابة «لا» في active.</li>' +
-    '<li><b>الإعدادات:</b> بريد المشرف، سياسة البريد عند الرصد، الرسائل التحفيزية، حد قائمة المتابعة.</li>' +
-    '<li><b>الفصول:</b> إضافة فصل جديد بصف جديد ومفتاح شاشة (أو من «رابط جديد» في صفحة الشاشات).</li>' +
-    '<li><b>أوقات الحصص والجدول:</b> تُعدَّل مباشرة أو تُستورد من القائمة «المركز».</li></ul>' +
-    '<p class="muted">لا تشارك جدول البيانات مع المعلمين: يدخلون من هذا التطبيق فقط، وكل اطلاع على بيانات طالب يُسجَّل في «سجل الاطلاع».</p></div>';
+  var guide = '<div class="card"><h2>دليل مختصر</h2><ul><li>كل بطاقة في لوحة القيادة تنقلك إلى تفاصيلها مصفّاة.</li><li>فتح سجل سلوك «جديد» يجعله «تم الاطلاع»، وفتح تحضير «مرسل» يجعله «مُطّلع عليه»، تلقائيًا.</li>' +
+    '<li>طلب الاستيضاح والمعالجة والإغلاق تتطلب ملاحظة مكتوبة. ملاحظاتك الخاصة لا يراها المعلم.</li><li>الشاشات لا تعرض أي اسم طالب ولا حضورًا ولا سلوكًا ولا ملاحظات.</li><li>كل اطلاع أو تعديل على بيانات الطلاب يُسجَّل في «سجل الاطلاع».</li></ul></div>';
+  if (!isSysAdmin()) { $('view').innerHTML = guide; return; }
+  $('view').innerHTML = '<div class="grid g2"><div class="card"><h2>المستخدمون</h2><div id="uList" class="skeleton">جارٍ التحميل…</div><hr><h3>إضافة أو تعديل</h3>' +
+    '<div class="row"><div style="flex:2;min-width:220px"><label class="f">البريد المدرسي</label><input type="text" id="uEmail" dir="ltr"></div><div style="flex:2;min-width:180px"><label class="f">الاسم</label><input type="text" id="uName"></div></div>' +
+    '<div class="row"><div style="flex:1"><label class="f">الدور</label><select id="uRole" onchange="$(\'uCls\').classList.toggle(\'hidden\',this.value!==\'teacher\')"><option value="teacher">معلم</option><option value="supervisor">المشرف الإداري</option><option value="admin">مدير النظام</option></select></div>' +
+    '<div style="flex:1"><label class="f">الحالة</label><select id="uActive"><option value="1">نشط</option><option value="0">موقوف</option></select></div></div>' +
+    '<div id="uCls"><label class="f">الفصول المسندة</label><div class="chips">' + B.all_classes.map(function (c) { return '<button class="chip" data-uc="' + c.id + '" onclick="this.classList.toggle(\'on\')">' + h(c.name) + '</button>'; }).join('') + '</div></div>' +
+    '<div class="row" style="margin-top:12px"><button class="btn" onclick="saveUser(this)">حفظ المستخدم</button><span class="muted">لا حذف للحسابات حفاظًا على السجل؛ الإيقاف يمنع الدخول فورًا.</span></div></div>' +
+    '<div class="card"><h2>إعدادات الإشعارات والشاشات</h2><div id="sBox" class="skeleton">جارٍ التحميل…</div></div>' +
+    '<div class="card"><h2>روابط شاشات الفصول</h2><div id="links" class="muted">…</div></div>' + guide.replace('class="card"', 'class="card"') + '</div>' +
+    '<p class="muted" style="margin-top:12px">الاستيراد والإعداد الأولي والأرشفة والحذف من قائمة «المركز» داخل <a href="' + h(B.sheet_url) + '" target="_blank" rel="noopener">جدول البيانات</a>. لا تشاركه مع المعلمين.</p>';
+  call('listUsers').then(renderUsers).catch(fail);
+  call('getSettings').then(renderSettings).catch(fail);
+  call('displayLinks').then(renderLinks).catch(fail);
+}
+var USERS_L = [];
+function renderUsers(l) {
+  USERS_L = l;
+  $('uList').classList.remove('skeleton');
+  $('uList').innerHTML = '<table><tr><th>المستخدم</th><th>الدور</th><th>الفصول</th><th></th></tr>' + l.map(function (u, i) {
+    return '<tr' + (u.active ? '' : ' style="opacity:.55"') + '><td>' + h(u.name) + '<div class="muted" dir="ltr" style="text-align:right">' + h(u.email) + '</div></td><td>' + h({ admin: 'مدير النظام', supervisor: 'المشرف', teacher: 'معلم' }[u.role] || u.role) + (u.active ? '' : ' · موقوف') + '</td><td>' + h(u.classes === '*' ? 'كل الفصول' : String(u.classes).split(',').map(function (k) { var c = B.all_classes.filter(function (x) { return x.id === k; })[0]; return c ? c.name : k; }).join('، ')) + '</td><td><button class="btn sm ghost" onclick="editUser(' + i + ')">تعديل</button></td></tr>';
+  }).join('') + '</table>';
+}
+function editUser(i) {
+  var u = USERS_L[i]; $('uEmail').value = u.email; $('uName').value = u.name; $('uRole').value = u.role; $('uActive').value = u.active ? '1' : '0';
+  $('uCls').classList.toggle('hidden', u.role !== 'teacher');
+  var cls = String(u.classes).split(','); document.querySelectorAll('[data-uc]').forEach(function (x) { x.classList.toggle('on', cls.indexOf(x.getAttribute('data-uc')) > -1); });
+  $('uEmail').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+function saveUser(btn) {
+  var cls = Array.prototype.map.call(document.querySelectorAll('[data-uc].on'), function (x) { return x.getAttribute('data-uc'); });
+  var a = { email: val('uEmail').trim(), name: val('uName').trim(), role: val('uRole'), classes: cls, active: val('uActive') === '1' };
+  if (a.active === false && !confirm('سيُمنع هذا الحساب من الدخول فورًا. متابعة؟')) return;
+  busy(btn, call('saveUser', a)).then(function (l) { toast('حُفظ المستخدم'); renderUsers(l); $('uEmail').value = ''; $('uName').value = ''; }).catch(fail);
+}
+var SET_LABELS = [
+  ['notify_emails', 'بريد المشرف لاستقبال الإشعارات (افصل بفاصلة)', 'text'],
+  ['email_behavior', 'بريد عند رصد السلوك', [['all', 'كل رصد'], ['negative', 'غير الإيجابي فقط'], ['urgent', 'العاجل فقط'], ['none', 'بلا بريد']]],
+  ['email_include_names', 'إظهار اسم الطالب في البريد', [['لا', 'لا (موصى به)'], ['نعم', 'نعم']]],
+  ['email_plans', 'بريد للمشرف عند رفع تحضير', [['نعم', 'نعم'], ['لا', 'لا']]],
+  ['email_plan_reviews', 'بريد للمعلم عند مراجعة تحضيره', [['نعم', 'نعم'], ['لا', 'لا']]],
+  ['email_teacher_clarification', 'بريد للمعلم عند طلب استيضاح', [['نعم', 'نعم'], ['لا', 'لا']]],
+  ['daily_digest', 'الملخص اليومي قرابة 1:45 م', [['لا', 'متوقف'], ['نعم', 'مفعّل']]],
+  ['watch_threshold', 'حد قائمة المتابعة (ملاحظات غير إيجابية)', 'number'],
+  ['idle_title', 'عنوان الشاشة حين لا يوجد نشاط', 'text'],
+  ['motivational_messages', 'الرسائل التحفيزية على الشاشات (سطر لكل رسالة)', 'area'],
+];
+function renderSettings(st) {
+  $('sBox').classList.remove('skeleton');
+  $('sBox').innerHTML = SET_LABELS.map(function (x) {
+    var k = x[0], v = st[k] == null ? '' : st[k], inp;
+    if (Array.isArray(x[2])) inp = '<select data-s="' + k + '">' + x[2].map(function (o) { return '<option value="' + h(o[0]) + '"' + (o[0] === v ? ' selected' : '') + '>' + h(o[1]) + '</option>'; }).join('') + '</select>';
+    else if (x[2] === 'area') inp = '<textarea data-s="' + k + '">' + h(v) + '</textarea>';
+    else inp = '<input type="' + (x[2] === 'number' ? 'number' : 'text') + '" data-s="' + k + '" value="' + h(v) + '"' + (k === 'notify_emails' ? ' dir="ltr"' : '') + '>';
+    return '<label class="f">' + h(x[1]) + '</label>' + inp;
+  }).join('') + '<p class="muted">النطاق المسموح: <b dir="ltr">' + h(st.allowed_domain) + '</b> (يُعدَّل من جدول البيانات فقط) · حصة البريد المتبقية اليوم: ' + (st.mail_quota == null ? '—' : st.mail_quota) + ' · الملخص اليومي: ' + (st.digest_active ? 'مفعّل' : 'متوقف') + '</p>' +
+    '<button class="btn" onclick="saveSettings(this)">حفظ الإعدادات</button>';
+}
+function saveSettings(btn) {
+  var a = {}; document.querySelectorAll('[data-s]').forEach(function (e) { a[e.getAttribute('data-s')] = e.value; });
+  busy(btn, call('saveSettings', a)).then(function (st) { toast('حُفظت الإعدادات'); renderSettings(st); }).catch(fail);
 }
 </script>
 </body>

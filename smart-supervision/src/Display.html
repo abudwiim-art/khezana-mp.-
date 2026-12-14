@@ -54,7 +54,7 @@
 
 <script>
 var CLASS_ID = <?!= JSON.stringify(classId) ?>, KEY = <?!= JSON.stringify(key) ?>;
-var ST = null, VER = '', DAY = '', OFFSET = 0, FAILS = 0, ACKED = {}, MSG_I = 0, RENDER_KEY = '', REVEAL = {}, COMPLETING = {};
+var REVOKED = false, ST = null, VER = '', DAY = '', OFFSET = 0, FAILS = 0, ACKED = {}, MSG_I = 0, RENDER_KEY = '', REVEAL = {}, COMPLETING = {};
 var STORE = 'iman_display_' + CLASS_ID;
 
 function $(id) { return document.getElementById(id); }
@@ -82,9 +82,13 @@ function poll() {
     }
   }).catch(function (e) {
     FAILS++;
-    if (/غير صالح/.test(String(e && e.message))) { $('stage').innerHTML = '<div class="error">' + h(e.message) + '</div>'; return; }
+    if (/غير صالح|أُبطل/.test(String(e && e.message))) {
+      // رابط مُبطل: تُمسح الحالة المحفوظة ويتوقف الاستطلاع نهائيًا
+      REVOKED = true; ST = null; try { localStorage.removeItem(STORE); } catch (x) {}
+      $('stage').innerHTML = '<div class="error">' + h(e.message) + '</div>'; return;
+    }
     if (FAILS >= 2) $('conn').classList.remove('hidden');
-  }).then(function () { setTimeout(poll, FAILS ? Math.min(30000, 4000 * FAILS) : 4000); });
+  }).then(function () { if (!REVOKED) setTimeout(poll, FAILS ? Math.min(30000, 4000 * FAILS) : 4000); });
 }
 
 function tick() {

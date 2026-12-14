@@ -59,4 +59,28 @@
   h1, h2, h3 { margin: 0 0 10px; }
   h2 { font-size: 20px; }
   h3 { font-size: 16px; }
+
+  button.kpi { font: inherit; color: inherit; text-align: right; cursor: pointer; width: 100%; transition: border-color .15s, box-shadow .15s; }
+  button.kpi:hover, button.kpi:focus-visible { border-color: var(--navy); box-shadow: 0 2px 8px rgba(11,31,77,.12); outline: none; }
+  .kpi .lbl { display: block; font-weight: 700; }
+  .kpi .muted { display: block; margin-top: 4px; line-height: 1.5; }
+  .empty { text-align: center; color: var(--muted); padding: 28px 12px; }
+  .empty::before { content: ''; display: block; width: 44px; height: 44px; margin: 0 auto 10px; border-radius: 50%; background: var(--soft); border: 2px dashed var(--line); }
+  .skeleton { color: var(--muted); animation: pulse 1.2s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .45; } }
+  button[disabled], .btn[disabled] { opacity: .6; cursor: wait; }
+  /* الهاتف واللوح الصغير */
+  @media (max-width: 640px) {
+    body { font-size: 15px; }
+    .g2 { grid-template-columns: 1fr; }
+    .g4 { grid-template-columns: repeat(2, 1fr); }
+    .card { padding: 12px; border-radius: 10px; }
+    table { display: block; overflow-x: auto; white-space: normal; }
+    th, td { padding: 7px 6px; }
+    .btn { padding: 11px 16px; } /* هدف لمس أكبر */
+    .seg button { padding: 9px 10px; }
+    .modal-bg { padding: 0; }
+    .modal { border-radius: 0; min-height: 100%; }
+    .kpi b { font-size: 24px; }
+  }
 </style>

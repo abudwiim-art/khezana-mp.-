@@ -147,7 +147,7 @@ function createEnv(opts) {
     XFrameOptionsMode: { DEFAULT: 'DEFAULT', ALLOWALL: 'ALLOWALL' },
     createHtmlOutput: (h) => out(h || ''),
     createHtmlOutputFromFile: (name) => { if (!htmlDir) throw new Error('no html dir'); return out(fs.readFileSync(path.join(htmlDir, name + '.html'), 'utf8')); },
-    createTemplate: (src) => { const t = { evaluate: () => { const vars = Object.assign({}, t); vars.include = ctx.include; return out(evalTemplate(src, new Proxy(vars, { has: () => true, get: (o, k) => (k in o ? o[k] : ctx[k]) }))); } }; return t; },
+    createTemplate: (src) => { const t = { evaluate: () => { const vars = Object.assign({}, t); vars.include = ctx.include; return out(evalTemplate(src, new Proxy(vars, { has: (o, k) => k in o || (typeof k === 'string' && k in ctx), get: (o, k) => (k in o ? o[k] : ctx[k]) }))); } }; return t; },
   };
 
   const ctx = {
