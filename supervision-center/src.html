@@ -111,7 +111,7 @@ body.screen{background:var(--navy);overflow:hidden}
 <script>
 {
 const LOGO = "%%LOGO%%";
-const VERSION = "1.1.0";
+const VERSION = "1.2.0";
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -203,6 +203,7 @@ function boot2() {
   if (S.level !== 'view' && !S.owner) {
     sub('staff', S.db.collection('staff'), s => { S.staff = {}; s.docs.forEach(d => S.staff[d.id] = d.data()); S.staffMine = S.staff[S.me] || null; S.staffLoaded = true; names(Object.keys(S.staff)); boot2(); });
     if (!S.staffLoaded) return gate('جارٍ التحقق من صلاحيتك…');
+    if (!S.staffMine && S.level === 'admin' && !S.prelinkDone) { if (!S.prelinkBusy) prelink(); return gate('جارٍ التحقق من صلاحيتك…'); }
     const sm = S.staffMine;
     S.role = sm && sm.active !== false && sm.role === 'supervisor' ? 'admin' : 'teacher';
   }
@@ -211,6 +212,17 @@ function boot2() {
   }
   if (S.role === 'admin' && r !== 'teacher') return startAdmin();
   return startTeacher();
+}
+
+// ربط مسبق بالبريد: يضيفه المالك في prelink/<البريد>، فيُربط الحساب تلقائيًا عند أول دخول
+async function prelink() {
+  S.prelinkBusy = true;
+  try {
+    const me = await S.user.me(); const em = String((me && me.email) || '').trim().toLowerCase();
+    if (em) { const ref = S.db.doc('prelink/' + em); const p = await ref.get();
+      if (p.exists) { const d = p.data(); await S.db.doc('staff/' + S.me).set({teacher:d.teacher || '', role:d.role === 'supervisor' ? 'supervisor' : 'teacher', classes:d.classes || [], active:d.active !== false, at:Date.now(), by:'prelink'}); await ref.delete(); audit('ربط تلقائي بالبريد', d.teacher || '', d.role || ''); } }
+  } catch (e) { console.warn('prelink', e); }
+  S.prelinkDone = true; S.prelinkBusy = false; boot2();
 }
 
 /* ===== الاشتراكات (مرة واحدة لكل مسار) ===== */
