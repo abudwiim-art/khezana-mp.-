@@ -111,7 +111,7 @@ body.screen{background:var(--navy);overflow:hidden}
 <script>
 {
 const LOGO = "%%LOGO%%";
-const VERSION = "1.0.0";
+const VERSION = "1.0.1";
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -646,6 +646,7 @@ function teacherToday() {
     return `<div class="card"><div class="cls-card"><div class="head"><h3>${esc(className(c))}</h3><span class="small">${open} حالة مفتوحة</span></div></div>
     <div class="kv"><span>نشاط الشاشة</span><span>${a ? esc(TYPES[a.type]) + ' · ' + esc(a.title) + ' · ' + actStatus(a) : 'لا يوجد'}</span></div>
     ${a && a.status !== 'completed' ? `<div class="row" style="margin:8px 0">${a.status !== 'started' ? `<button class="btn sm" data-ctl="start" data-cls="${esc(c)}">تأكيد بدء النشاط</button>` : ''}<button class="btn sm ghost" data-ctl="end" data-cls="${esc(c)}">إنهاء النشاط</button></div>` : ''}
+    <div class="row" style="margin:8px 0"><a class="btn sm ghost" style="text-align:center;text-decoration:none;line-height:24px" href="#class-${esc(c)}">فتح شاشة الفصل</a></div>
     <div class="kv"><span>آخر رصد حضور اليوم</span><span>${todayAtt ? 'الحصة ' + todayAtt.period + ' · غائب ' + Object.values(todayAtt.marks || {}).filter(v => v === 'absent').length : '—'}</span></div>
     <div class="scroll" style="margin-top:8px"><table><thead><tr><th>ح</th><th>الوقت</th><th>المادة</th><th>المعلم</th></tr></thead><tbody>${t.dow <= 4 ? list : '<tr><td colspan="4" class="muted">لا دراسة اليوم.</td></tr>'}</tbody></table></div></div>`;
   }).join('');
